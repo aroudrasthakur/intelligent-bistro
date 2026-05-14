@@ -1,0 +1,28 @@
+node_modules
+**/node_modules
+
+# Env & local data
+.env
+.env.*
+!.env.example
+**/prisma/*.db
+**/prisma/*.db-journal
+venv
+
+# Builds & caches
+dist
+.next
+coverage
+*.tsbuildinfo
+
+# Expo / RN
+.expo
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# OS / tooling
+.DS_Store
+Thumbs.db

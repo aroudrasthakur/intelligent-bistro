@@ -1,0 +1,52 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Category {
+  id           String     @id
+  name         String
+  displayOrder Int
+  items        MenuItem[]
+}
+
+model MenuItem {
+  id             String          @id
+  name           String
+  description    String
+  price          Float
+  categoryId     String
+  category       Category        @relation(fields: [categoryId], references: [id])
+  imageUrl       String?
+  imageGradient  String
+  isAvailable    Boolean         @default(true)
+  tags           String
+  aliases        String
+  spiceLevel     Int             @default(0)
+  calories       Int?
+  modifierGroups ModifierGroup[]
+}
+
+model ModifierGroup {
+  id        String           @id
+  itemId    String
+  item      MenuItem         @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  name      String
+  minSelect Int              @default(0)
+  maxSelect Int              @default(1)
+  required  Boolean          @default(false)
+  options   ModifierOption[]
+}
+
+model ModifierOption {
+  id         String        @id
+  groupId    String
+  group      ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name       String
+  priceDelta Float         @default(0)
+  value      String
+}
