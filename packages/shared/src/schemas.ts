@@ -42,6 +42,27 @@ export const ClarifyActionSchema = z.object({
   options: z.array(ClarifyOptionSchema),
 });
 
+/** Saved cart snapshot for later — agent/mobile manage drafts separately from menu validation. */
+export const CreateDraftCartActionSchema = z.object({
+  type: z.literal("CREATE_DRAFT_CART"),
+  title: z.string().max(120).optional(),
+});
+
+export const SaveActiveAsDraftActionSchema = z.object({
+  type: z.literal("SAVE_ACTIVE_AS_DRAFT"),
+  title: z.string().max(120).optional(),
+});
+
+export const ActivateDraftCartActionSchema = z.object({
+  type: z.literal("ACTIVATE_DRAFT_CART"),
+  draftId: z.string().min(1),
+});
+
+export const DeleteDraftCartActionSchema = z.object({
+  type: z.literal("DELETE_DRAFT_CART"),
+  draftId: z.string().min(1),
+});
+
 export const AiCartActionSchema = z.discriminatedUnion("type", [
   AddItemActionSchema,
   RemoveItemActionSchema,
@@ -51,6 +72,10 @@ export const AiCartActionSchema = z.discriminatedUnion("type", [
   ShowCartActionSchema,
   CheckoutIntentActionSchema,
   ClarifyActionSchema,
+  CreateDraftCartActionSchema,
+  SaveActiveAsDraftActionSchema,
+  ActivateDraftCartActionSchema,
+  DeleteDraftCartActionSchema,
 ]);
 
 export const AiParseResponseSchema = z.object({
@@ -70,6 +95,8 @@ export const CartModifierPayloadSchema = z.object({
   priceDelta: z.number(),
 });
 
+export const CartItemStatusSchema = z.enum(["complete", "needs_clarification"]);
+
 export const CartLinePayloadSchema = z.object({
   cartItemId: z.string(),
   itemId: z.string(),
@@ -78,7 +105,17 @@ export const CartLinePayloadSchema = z.object({
   unitPrice: z.number(),
   modifiers: z.array(CartModifierPayloadSchema).default([]),
   notes: z.string().optional(),
+  // Virido-extended fields. All optional so legacy carts and existing call sites
+  // remain forward-compatible.
+  requiredModifiers: z.array(CartModifierPayloadSchema).optional(),
+  optionalModifiers: z.array(CartModifierPayloadSchema).optional(),
+  specialInstructions: z.string().optional(),
+  status: CartItemStatusSchema.optional(),
+  missingFields: z.array(z.string()).optional(),
+  lastUpdated: z.number().optional(),
 });
+
+export type CartItemStatus = z.infer<typeof CartItemStatusSchema>;
 
 export const CartLinesFieldSchema = z.array(CartLinePayloadSchema).default([]);
 

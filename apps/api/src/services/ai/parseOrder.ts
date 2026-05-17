@@ -1,29 +1,48 @@
-import type { AiParseResponse, ParseOrderBody } from "@intelligent-bistro/shared";
-import { AiParseResponseSchema } from "@intelligent-bistro/shared";
-import { getFullMenuJson } from "../menu.service.js";
-import { fallbackParser } from "./fallbackParser.js";
-import { openaiParserSafe } from "./openaiParser.js";
-import { validateActionsAgainstMenu } from "./validateActions.js";
+import type {
+  AiCartAction,
+  AiParseResponse,
+  ParseOrderBody,
+  ViridoRequest,
+} from "@virido/shared";
 
+import { respondToViridoMessage } from "../virido/respond.js";
+
+/**
+ * Legacy `/api/ai/parse-order` adapter. We funnel through the Virido pipeline so
+ * there is a single source of truth, then collapse the richer Virido response
+ * back into the original AiParseResponse shape consumed by older clients.
+ */
 export async function parseOrder(body: ParseOrderBody): Promise<AiParseResponse> {
-  const { items } = await getFullMenuJson();
-  let response: AiParseResponse | undefined;
+  const req: ViridoRequest = {
+    chatId: "compat-parse-order",
+    linkedDraftCartIds: [],
+    clientProfile: {},
+    userMessage: body.message,
+    currentCart: body.cart,
+    draftCarts: [],
+    selectedCartItem: null,
+    pendingClarification: null,
+    conversationHistory: [],
+  };
 
-  if (process.env.OPENAI_API_KEY?.trim())
-    response = (await openaiParserSafe(body, items)) ?? undefined;
+  const v = await respondToViridoMessage(req, null);
 
-  if (!response) response = AiParseResponseSchema.parse(fallbackParser(body, { items }));
+  const actions: AiCartAction[] = [...v.cartActions];
 
-  try {
-    return validateActionsAgainstMenu(AiParseResponseSchema.parse(response), items);
-  } catch (e) {
-    console.error(
-      "[parse-order] validating model output failed — falling back to rule parser output:",
-      e,
-    );
-    return validateActionsAgainstMenu(
-      AiParseResponseSchema.parse(fallbackParser(body, { items })),
-      items,
-    );
+  // Promote pending clarification back into a CLARIFY action so legacy clients
+  // still get a single-action signal and a clarificationQuestion they can render.
+  if (v.pendingClarification && v.pendingClarification.question) {
+    actions.push({
+      type: "CLARIFY",
+      reason: v.pendingClarification.question,
+      options: [],
+    });
   }
+
+  return {
+    message: v.message,
+    actions,
+    needsClarification: Boolean(v.pendingClarification),
+    clarificationQuestion: v.pendingClarification?.question ?? v.nextQuestion ?? null,
+  };
 }

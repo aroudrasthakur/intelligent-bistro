@@ -38,6 +38,26 @@ export type ClarifyAction = {
   options: ClarifyOption[];
 };
 
+export type CreateDraftCartAction = {
+  type: "CREATE_DRAFT_CART";
+  title?: string;
+};
+
+export type SaveActiveAsDraftAction = {
+  type: "SAVE_ACTIVE_AS_DRAFT";
+  title?: string;
+};
+
+export type ActivateDraftCartAction = {
+  type: "ACTIVATE_DRAFT_CART";
+  draftId: string;
+};
+
+export type DeleteDraftCartAction = {
+  type: "DELETE_DRAFT_CART";
+  draftId: string;
+};
+
 export type AiCartAction =
   | AddItemAction
   | RemoveItemAction
@@ -46,7 +66,11 @@ export type AiCartAction =
   | ClearCartAction
   | ShowCartAction
   | CheckoutIntentAction
-  | ClarifyAction;
+  | ClarifyAction
+  | CreateDraftCartAction
+  | SaveActiveAsDraftAction
+  | ActivateDraftCartAction
+  | DeleteDraftCartAction;
 
 export type AiParseResponse = {
   message: string;

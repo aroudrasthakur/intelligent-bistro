@@ -1,8 +1,8 @@
-# Intelligent Bistro
+# Virido
 
 
 
-Monorepo for a demo restaurant experience: SQLite-backed Express API with Prisma, shared Zod types, and an Expo Router mobile client (NativeWind UI, TanStack Query, Zustand cart, animated touches). The concierge calls `/api/ai/parse-order` and applies validated cart actions on the device.
+Virido is a demo restaurant ordering experience: a SQLite-backed Express API with Prisma, shared Zod types, and an Expo Router mobile client (NativeWind UI, TanStack Query, Zustand cart, animated touches). The Virido assistant answers menu questions, builds the cart, estimates ETAs, and prompts for delivery details — calling the unified `/api/virido/message` pipeline.
 
 
 
@@ -18,7 +18,7 @@ Monorepo for a demo restaurant experience: SQLite-backed Express API with Prisma
 
 | `@ib/mobile` | `apps/mobile` | Expo Router app, NativeWind styling |
 
-| `@intelligent-bistro/shared` | `packages/shared` | Types + Zod schemas shared by API and mobile |
+| `@virido/shared` | `packages/shared` | Types + Zod schemas shared by API and mobile |
 
 
 

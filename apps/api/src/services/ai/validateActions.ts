@@ -2,7 +2,7 @@ import type {
   AiCartAction,
   AiParseResponse,
   MenuItemDto,
-} from "@intelligent-bistro/shared";
+} from "@virido/shared";
 
 function sanitizeModifiers(item: MenuItemDto | undefined, mods: string[] | undefined): string[] {
   if (!mods?.length || !item) return [];
@@ -28,6 +28,7 @@ function findItem(items: MenuItemDto[], itemId: string): MenuItemDto | undefined
 export function validateActionsAgainstMenu(
   response: AiParseResponse,
   items: MenuItemDto[],
+  draftCartIds: ReadonlySet<string> = new Set(),
 ): AiParseResponse {
   const outActions: AiCartAction[] = [];
   let message = response.message;
@@ -83,6 +84,26 @@ export function validateActionsAgainstMenu(
       case "CHECKOUT_INTENT":
         outActions.push(act);
         break;
+      case "CREATE_DRAFT_CART":
+        outActions.push({
+          type: "CREATE_DRAFT_CART",
+          title: act.title?.trim() ? act.title.trim().slice(0, 120) : undefined,
+        });
+        break;
+      case "SAVE_ACTIVE_AS_DRAFT":
+        outActions.push({
+          type: "SAVE_ACTIVE_AS_DRAFT",
+          title: act.title?.trim() ? act.title.trim().slice(0, 120) : undefined,
+        });
+        break;
+      case "ACTIVATE_DRAFT_CART":
+        if (draftCartIds.has(act.draftId))
+          outActions.push({ type: "ACTIVATE_DRAFT_CART", draftId: act.draftId });
+        break;
+      case "DELETE_DRAFT_CART":
+        if (draftCartIds.has(act.draftId))
+          outActions.push({ type: "DELETE_DRAFT_CART", draftId: act.draftId });
+        break;
       case "CLARIFY": {
         const opts = act.options
           .map((o) => {
@@ -99,7 +120,24 @@ export function validateActionsAgainstMenu(
     }
   }
 
-  if (!outActions.length && !response.actions.some((a) => a.type === "CLARIFY")) {
+  const hadDraftOps = response.actions.some((a) =>
+    [
+      "CREATE_DRAFT_CART",
+      "SAVE_ACTIVE_AS_DRAFT",
+      "ACTIVATE_DRAFT_CART",
+      "DELETE_DRAFT_CART",
+    ].includes(a.type),
+  );
+  const hadIntent = response.actions.some((a) =>
+    ["SHOW_CART", "CHECKOUT_INTENT"].includes(a.type),
+  );
+
+  if (
+    !outActions.length &&
+    !response.actions.some((a) => a.type === "CLARIFY") &&
+    !hadDraftOps &&
+    !hadIntent
+  ) {
     message =
       "I couldn't safely update your cart from that — try naming a menu item from the list.";
     clarifyQ = null;

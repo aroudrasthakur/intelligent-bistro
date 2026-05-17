@@ -1,4 +1,4 @@
-﻿import type { MenuItemDto } from "@intelligent-bistro/shared";
+import type { MenuItemDto } from "@virido/shared";
 import { Pressable, Text, View } from "react-native";
 
 import { formatPrice } from "../lib/formatPrice";

@@ -1,7 +1,7 @@
-﻿import { router } from "expo-router";
-import { ChefHat, Sparkles } from "lucide-react-native";
+import { router } from "expo-router";
+import { Sparkles } from "lucide-react-native";
 import { useMemo, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Image, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 
 import CategoryPill from "../src/components/CategoryPill";
 import EmptyCartState from "../src/components/EmptyCartState";
@@ -9,14 +9,16 @@ import ErrorState from "../src/components/ErrorState";
 import { LoadingSkeletonCard } from "../src/components/LoadingSkeleton";
 import MenuCard from "../src/components/MenuCard";
 import SectionHeader from "../src/components/SectionHeader";
-import type { MenuItemDto } from "@intelligent-bistro/shared";
+import type { MenuItemDto } from "@virido/shared";
 import { useMenu } from "../src/features/menu/useMenu";
 import { useCartStore } from "../src/features/cart/cart.store";
+import { useAuthStore } from "../src/features/auth/auth.store";
 
 export default function MenuScreen() {
   const menu = useMenu();
   const [cat, setCat] = useState<string | "all">("all");
   const resetForDemo = useCartStore((s) => s.resetForDemo);
+  const user = useAuthStore((s) => s.user);
 
   const categoriesSorted = useMemo(() => [...(menu.data?.categories ?? [])].sort((a, b) => a.displayOrder - b.displayOrder), [menu.data?.categories]);
 
@@ -51,12 +53,15 @@ export default function MenuScreen() {
       </View>
     );
 
-  if (menu.isError)
+  if (menu.isError) {
+    const detail =
+      menu.error instanceof Error ? menu.error.message : "Could not load the menu. Is the API running on port 4000?";
     return (
       <View className="flex-1 p-5">
-        <ErrorState message="Could not load the menu." onRetry={() => void menu.refetch()} />
+        <ErrorState message={detail} onRetry={() => void menu.refetch()} />
       </View>
     );
+  }
 
   return (
     <View className="flex-1">
@@ -66,15 +71,25 @@ export default function MenuScreen() {
       >
         <Pressable onLongPress={() => void resetForDemo()}>
           <View className="rounded-3xl bg-bistro-primary p-6 mb-4">
-            <View className="flex-row justify-between items-center">
+            <View className="flex-row justify-between items-start">
               <View className="flex-1">
-                <Text className="text-white/80 mb-2">Tonight at The Bistro</Text>
+                <Text className="text-white/60 text-xs mb-1">
+                  {user ? `Welcome, ${user.name.split(" ")[0]}` : "Tonight on Virido"}
+                </Text>
                 <Text className="text-white text-3xl font-extrabold">Seasonal comforts</Text>
                 <Text className="text-white/80 mt-2">
-                  Elegant plates, handcrafted drinks, and a concierge that listens. Long‑press title to reset the demo cart.
+                  Elegant plates, handcrafted drinks, and a concierge that listens.
                 </Text>
               </View>
-              <ChefHat color="#FBF7F2" />
+              <View className="items-center justify-center pt-1">
+                <Image
+                  source={require("../assets/icon.png")}
+                  style={{ width: 56, height: 56 }}
+                  resizeMode="contain"
+                  accessibilityRole="image"
+                  accessibilityLabel="Virido logo"
+                />
+              </View>
             </View>
           </View>
         </Pressable>

@@ -1,4 +1,4 @@
-import type { CartItem, PlaceOrderResponse } from "@intelligent-bistro/shared";
+import type { CartItem, PlaceOrderResponse } from "@virido/shared";
 
 export function fakerOrder(cart: CartItem[]): PlaceOrderResponse {
   const orderId = `IB-${Date.now().toString(36).toUpperCase()}`;

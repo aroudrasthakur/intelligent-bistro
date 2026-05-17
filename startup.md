@@ -1,4 +1,4 @@
-# Intelligent Bistro — startup guide
+# Virido — startup guide
 
 Use this checklist the first time you open the repo and whenever you clone it on a new machine.
 
@@ -20,8 +20,8 @@ Optional: Xcode (iOS Simulator), Android Studio + emulator — only if you are n
 From a terminal, in the folder where you keep projects:
 
 ```bash
-git clone <your-repo-url> intelligent-bistro
-cd intelligent-bistro
+git clone <your-repo-url> virido
+cd virido
 ```
 
 Install all workspace packages (API, mobile, shared) from the **repository root**:
@@ -31,6 +31,8 @@ npx pnpm install
 ```
 
 If prompted about blocked install scripts after a future pnpm upgrade, run `pnpm approve-builds` once, or rely on root `pnpm.onlyBuiltDependencies` in `package.json` (Prisma + esbuild).
+
+If the API crashes with **`Cannot find package '@virido/shared'`**, dependencies were not installed with pnpm from the repo root (or `npm install` was run inside `apps/api`, which does not link `workspace:*` packages). Fix: from the repo root, remove `node_modules` and **`npx pnpm install`** again, then start with **`npx pnpm dev`**. After a fresh install you may need **`cd apps/api && npx pnpm prisma generate`** once if Prisma Client is missing.
 
 ---
 
@@ -76,6 +78,8 @@ If Prisma Client is missing or out of date after install:
 cd apps/api
 npx pnpm prisma generate
 ```
+
+That also fixes **`does not provide an export named 'PrismaClient'`** — the schema client must exist before imports resolve. **`@ib/api` runs `prisma generate` on `postinstall`** after a normal root `pnpm install`.
 
 ---
 

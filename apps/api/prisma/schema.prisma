@@ -15,20 +15,21 @@ model Category {
 }
 
 model MenuItem {
-  id             String          @id
-  name           String
-  description    String
-  price          Float
-  categoryId     String
-  category       Category        @relation(fields: [categoryId], references: [id])
-  imageUrl       String?
-  imageGradient  String
-  isAvailable    Boolean         @default(true)
-  tags           String
-  aliases        String
-  spiceLevel     Int             @default(0)
-  calories       Int?
-  modifierGroups ModifierGroup[]
+  id                  String          @id
+  name                String
+  description         String
+  price               Float
+  categoryId          String
+  category            Category        @relation(fields: [categoryId], references: [id])
+  imageUrl            String?
+  imageGradient       String
+  isAvailable         Boolean         @default(true)
+  tags                String
+  aliases             String
+  spiceLevel          Int             @default(0)
+  calories            Int?
+  approxPrepMinutes   Int             @default(15)
+  modifierGroups      ModifierGroup[]
 }
 
 model ModifierGroup {
@@ -49,4 +50,25 @@ model ModifierOption {
   name       String
   priceDelta Float         @default(0)
   value      String
+}
+
+model User {
+  id                    String         @id @default(cuid())
+  email                 String         @unique
+  passwordHash          String
+  name                  String
+  role                  String         @default("customer")
+  deliveryAddress       String?
+  deliveryInstructions  String?
+  createdAt             DateTime       @default(now())
+  refreshTokens         RefreshToken[]
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
 }

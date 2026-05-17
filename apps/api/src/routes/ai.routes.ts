@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { ParseOrderBodySchema } from "@intelligent-bistro/shared";
+import { ParseOrderBodySchema } from "@virido/shared";
 import { parseOrder } from "../services/ai/parseOrder.js";
 
 export const aiRouter: IRouter = Router();

@@ -27,6 +27,8 @@ export type MenuItemDto = {
   aliases: string[];
   spiceLevel: number;
   calories?: number | null;
+  /** Typical prep time per unit for kitchen scheduling (minutes). */
+  approxPrepMinutes: number;
   modifierGroups: ModifierGroupDto[];
 };
 

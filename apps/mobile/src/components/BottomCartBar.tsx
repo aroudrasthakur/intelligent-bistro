@@ -8,12 +8,18 @@ import { hapticTap } from "../lib/haptics";
 
 export default function BottomCartBar() {
   const count = useCartStore((s) => s.getItemCount());
+  const draftCount = useCartStore((s) => s.drafts.length);
   const total = useCartStore((s) => s.getTotal());
   const segments = useSegments();
 
   const path = "/" + segments.join("/");
   if (path.includes("checkout/success")) return null;
-  if (!count) return null;
+  if (!count && !draftCount) return null;
+
+  const label =
+    count > 0
+      ? `${count} ${count === 1 ? "item" : "items"}`
+      : `${draftCount} draft${draftCount === 1 ? "" : "s"}`;
 
   return (
     <View className="absolute left-4 right-4 bottom-6">
@@ -26,9 +32,13 @@ export default function BottomCartBar() {
       >
         <View className="flex-row items-center gap-2">
           <ShoppingBag color="#FBF7F2" size={20} strokeWidth={2} />
-          <Text className="text-bistro-bg font-semibold text-base">{count} items</Text>
+          <Text className="text-bistro-bg font-semibold text-base">{label}</Text>
         </View>
-        <Text className="text-bistro-bg font-bold text-base">{formatPrice(total)}</Text>
+        {count > 0 ? (
+          <Text className="text-bistro-bg font-bold text-base">{formatPrice(total)}</Text>
+        ) : (
+          <Text className="text-bistro-bg font-semibold text-sm opacity-90">Open</Text>
+        )}
       </Pressable>
     </View>
   );

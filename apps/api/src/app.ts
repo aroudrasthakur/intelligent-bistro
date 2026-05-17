@@ -3,10 +3,12 @@ import express from "express";
 import { ZodError } from "zod";
 
 import { aiRouter } from "./routes/ai.routes.js";
+import { authRouter } from "./routes/auth.routes.js";
 import { cartRouter } from "./routes/cart.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
 import { menuRouter } from "./routes/menu.routes.js";
 import { orderRouter } from "./routes/order.routes.js";
+import { viridoRouter } from "./routes/virido.routes.js";
 
 export function createApp(): express.Express {
   const app = express();
@@ -14,9 +16,11 @@ export function createApp(): express.Express {
   app.use(cors({ origin: true }));
   app.use(express.json({ limit: "1mb" }));
 
+  app.use("/api/auth", authRouter);
   app.use("/api/health", healthRouter);
   app.use("/api/menu", menuRouter);
   app.use("/api/ai", aiRouter);
+  app.use("/api/virido", viridoRouter);
   app.use("/api/cart", cartRouter);
   app.use("/api/orders", orderRouter);
 
@@ -33,8 +37,11 @@ export function createApp(): express.Express {
         return res.status(400).json({ error: "Validation failed", details: err.issues });
       }
 
+      const status = (err instanceof Error && "status" in err && typeof (err as { status: unknown }).status === "number")
+        ? (err as { status: number }).status
+        : 500;
       const message = err instanceof Error ? err.message : "Internal error";
-      return res.status(500).json({ error: message });
+      return res.status(status).json({ error: message });
     },
   );
 

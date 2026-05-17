@@ -1,5 +1,5 @@
-﻿import { useQuery } from "@tanstack/react-query";
-import type { MenuResponse } from "@intelligent-bistro/shared";
+import { useQuery } from "@tanstack/react-query";
+import type { MenuResponse } from "@virido/shared";
 import { fetchJson } from "../../lib/api";
 
 export function useMenu() {

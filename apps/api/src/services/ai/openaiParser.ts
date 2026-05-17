@@ -1,6 +1,6 @@
 import OpenAI from "openai";
-import type { AiParseResponse, MenuItemDto, ParseOrderBody } from "@intelligent-bistro/shared";
-import { AiParseResponseSchema } from "@intelligent-bistro/shared";
+import type { AiParseResponse, MenuItemDto, ParseOrderBody } from "@virido/shared";
+import { AiParseResponseSchema } from "@virido/shared";
 import { fallbackParser } from "./fallbackParser.js";
 
 function compactMenuJson(items: MenuItemDto[]) {

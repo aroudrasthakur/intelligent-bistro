@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { CartValidateBodySchema } from "@intelligent-bistro/shared";
+import { CartValidateBodySchema } from "@virido/shared";
 import { validateCartAgainstMenu } from "../services/cart.validation.js";
 
 export const cartRouter: IRouter = Router();

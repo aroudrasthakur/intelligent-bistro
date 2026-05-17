@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { AddItemAction, AiParseResponse, MenuItemDto } from "@intelligent-bistro/shared";
+import type { AddItemAction, AiParseResponse, MenuItemDto } from "@virido/shared";
 import { validateActionsAgainstMenu } from "../src/services/ai/validateActions.js";
 import { getFullMenuJson } from "../src/services/menu.service.js";
 

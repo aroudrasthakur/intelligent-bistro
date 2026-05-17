@@ -1,4 +1,4 @@
-﻿import type { ModifierGroupDto, ModifierOptionDto } from "@intelligent-bistro/shared";
+import type { ModifierGroupDto, ModifierOptionDto } from "@virido/shared";
 import { useMemo } from "react";
 import { Pressable, Text, View } from "react-native";
 

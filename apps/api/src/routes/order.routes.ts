@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { OrdersBodySchema } from "@intelligent-bistro/shared";
+import { OrdersBodySchema } from "@virido/shared";
 import { fakerOrder } from "../services/order.service.js";
 
 export const orderRouter: IRouter = Router();

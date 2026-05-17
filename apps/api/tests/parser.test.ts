@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import type { AddItemAction, MenuItemDto } from "@intelligent-bistro/shared";
+import type { AddItemAction, MenuItemDto } from "@virido/shared";
 import { getFullMenuJson } from "../src/services/menu.service.js";
 import { fallbackParser } from "../src/services/ai/fallbackParser.js";
 import {

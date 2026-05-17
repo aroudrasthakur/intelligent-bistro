@@ -1,4 +1,4 @@
-import type { CartItem, CartValidationResponse } from "@intelligent-bistro/shared";
+import type { CartItem, CartValidationResponse } from "@virido/shared";
 import { getFullMenuJson } from "./menu.service.js";
 
 export async function validateCartAgainstMenu(cart: CartItem[]): Promise<CartValidationResponse> {

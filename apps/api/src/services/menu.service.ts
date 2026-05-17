@@ -1,5 +1,5 @@
 import { prisma } from "../prisma/client.js";
-import type { MenuResponse } from "@intelligent-bistro/shared";
+import type { MenuResponse } from "@virido/shared";
 
 function csvToTags(csv: string): string[] {
   return csv
@@ -32,6 +32,7 @@ export async function getFullMenuJson(): Promise<MenuResponse> {
     aliases: csvToTags(i.aliases),
     spiceLevel: i.spiceLevel,
     calories: i.calories,
+    approxPrepMinutes: i.approxPrepMinutes ?? 15,
     modifierGroups: i.modifierGroups.map((g) => ({
       id: g.id,
       name: g.name,

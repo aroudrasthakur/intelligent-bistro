@@ -13,8 +13,8 @@
     "incremental": true,
     "noEmit": false,
     "paths": {
-      "@intelligent-bistro/shared": ["./packages/shared/src/index.ts"],
-      "@intelligent-bistro/shared/*": ["./packages/shared/src/*"]
+      "@virido/shared": ["./packages/shared/src/index.ts"],
+      "@virido/shared/*": ["./packages/shared/src/*"]
     },
     "baseUrl": "."
   }

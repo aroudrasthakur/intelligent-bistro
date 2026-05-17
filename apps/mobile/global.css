@@ -1,3 +1,31 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * React Native Web mounts into <div id="root"> and renders the component tree
+ * into a child <div data-reactroot>. Without an explicit viewport height in
+ * the parent chain, RN's `flex: 1` resolves to 0 and the page is blank.
+ */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  width: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+  position: relative;
+}
+
+#root > div {
+  flex: 1;
+  display: flex;
+  min-height: 100vh;
+}

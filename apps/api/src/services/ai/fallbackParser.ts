@@ -4,7 +4,7 @@ import type {
   CartItem,
   MenuItemDto,
   ParseOrderBody,
-} from "@intelligent-bistro/shared";
+} from "@virido/shared";
 import { normalizeText, splitIntoPhrases } from "../../utils/normalizeText.js";
 
 const WORD_NUM: Record<string, number> = {

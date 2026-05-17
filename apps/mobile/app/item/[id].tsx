@@ -1,5 +1,5 @@
-﻿import { router, useLocalSearchParams } from "expo-router";
-import type { ModifierGroupDto, MenuItemDto, ModifierOptionDto } from "@intelligent-bistro/shared";
+import { router, useLocalSearchParams } from "expo-router";
+import type { ModifierGroupDto, MenuItemDto, ModifierOptionDto } from "@virido/shared";
 import { useEffect, useMemo, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 
@@ -82,7 +82,7 @@ export default function ItemDetailScreen() {
           <View className="h-6" />
 
           <PrimaryButton
-            title={`Add · ${formatPrice(unit * qty)}`}
+            title={`Add � ${formatPrice(unit * qty)}`}
             onPress={() => {
               addItem(item, optionSelection, qty);
               router.back();

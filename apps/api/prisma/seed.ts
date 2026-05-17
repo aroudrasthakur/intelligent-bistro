@@ -5,6 +5,15 @@ const prisma = new PrismaClient();
 const PLACEHOLDER =
   "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80";
 
+type ModOpt = { id: string; name: string; priceDelta?: number; value: string };
+type ModGroup = {
+  name: string;
+  required?: boolean;
+  minSelect?: number;
+  maxSelect?: number;
+  options: ModOpt[];
+};
+
 async function main() {
   await prisma.modifierOption.deleteMany();
   await prisma.modifierGroup.deleteMany();
@@ -20,8 +29,6 @@ async function main() {
   ];
   for (const c of categories) await prisma.category.create({ data: c });
 
-  type Mod = { id: string; name: string; priceDelta?: number; value: string };
-
   async function mkItem(payload: {
     id: string;
     name: string;
@@ -33,17 +40,21 @@ async function main() {
     aliases: string[];
     spiceLevel: number;
     calories?: number;
-    mods: Mod[][];
+    approxPrepMinutes?: number;
+    mods: ModGroup[];
     imageUrl?: string | null;
   }) {
-    const groups = payload.mods.map((opts, idx) => ({
-      id: `${payload.id}_grp_${idx}`,
-      name: idx === 0 ? "Customization" : `Options ${idx + 1}`,
-      minSelect: 0,
-      maxSelect: Math.max(1, opts.length),
-      required: false,
-      options: { create: opts },
-    }));
+    const groups = payload.mods.map((g, idx) => {
+      const required = g.required ?? false;
+      return {
+        id: `${payload.id}_grp_${idx}`,
+        name: g.name,
+        minSelect: g.minSelect ?? (required ? 1 : 0),
+        maxSelect: g.maxSelect ?? Math.max(1, g.options.length),
+        required,
+        options: { create: g.options },
+      };
+    });
 
     await prisma.menuItem.create({
       data: {
@@ -59,6 +70,7 @@ async function main() {
         aliases: payload.aliases.join(","),
         spiceLevel: payload.spiceLevel,
         calories: payload.calories ?? null,
+        approxPrepMinutes: payload.approxPrepMinutes ?? 15,
         modifierGroups: { create: groups },
       },
     });
@@ -74,16 +86,34 @@ async function main() {
     tags: ["spicy", "poultry", "contains-chicken"],
     aliases: ["spicy chicken sandwich", "spicy chicken", "hot chicken sandwich", "scs"],
     spiceLevel: 3,
+    approxPrepMinutes: 18,
     mods: [
-      [
-        { id: "spicy_lvl_mild", name: "Mild", value: "mild" },
-        { id: "spicy_lvl_regular", name: "Spicy", value: "spicy" },
-        { id: "spicy_lvl_x", name: "Extra Spicy", value: "extra_spicy", priceDelta: 0 },
-      ],
-      [
-        { id: "scs_size_reg", name: "Regular Size", value: "regular" },
-        { id: "scs_size_lg", name: "Large Size", value: "large", priceDelta: 1.5 },
-      ],
+      {
+        name: "Spice Level",
+        required: true,
+        options: [
+          { id: "spicy_lvl_mild", name: "Mild", value: "mild" },
+          { id: "spicy_lvl_regular", name: "Spicy", value: "spicy" },
+          { id: "spicy_lvl_x", name: "Extra Spicy", value: "extra_spicy", priceDelta: 0 },
+        ],
+      },
+      {
+        name: "Size",
+        options: [
+          { id: "scs_size_reg", name: "Regular Size", value: "regular" },
+          { id: "scs_size_lg", name: "Large Size", value: "large", priceDelta: 1.5 },
+        ],
+      },
+      {
+        name: "Add-ons",
+        maxSelect: 4,
+        options: [
+          { id: "scs_no_pickles", name: "No Pickles", value: "no_pickles" },
+          { id: "scs_no_onions", name: "No Onions", value: "no_onions" },
+          { id: "scs_extra_cheese", name: "Extra Cheese", value: "extra_cheese", priceDelta: 1 },
+          { id: "scs_extra_sauce", name: "Extra Sauce", value: "extra_sauce" },
+        ],
+      },
     ],
   });
 
@@ -97,12 +127,26 @@ async function main() {
     tags: [],
     aliases: ["classic burger", "bistro burger", "double burger", "burger"],
     spiceLevel: 0,
+    approxPrepMinutes: 20,
     mods: [
-      [
-        { id: "cbb_no_onions", name: "No Onions", value: "no_onions" },
-        { id: "cbb_no_pickles", name: "No Pickles", value: "no_pickles" },
-      ],
-      [{ id: "cbb_combo", name: "Make it a Combo", value: "combo", priceDelta: 4 }],
+          { id: "cbb_bread_wheat", name: "Whole Wheat", value: "whole_wheat" },
+          { id: "cbb_bread_gf", name: "Gluten-Free Bun", value: "gluten_free", priceDelta: 1 },
+        ],
+      },
+      {
+        name: "Customizations",
+        maxSelect: 4,
+        options: [
+          { id: "cbb_no_onions", name: "No Onions", value: "no_onions" },
+          { id: "cbb_no_pickles", name: "No Pickles", value: "no_pickles" },
+          { id: "cbb_extra_cheese", name: "Extra Cheese", value: "extra_cheese", priceDelta: 1 },
+          { id: "cbb_avocado", name: "Add Avocado", value: "add_avocado", priceDelta: 1.5 },
+        ],
+      },
+      {
+        name: "Combo",
+        options: [{ id: "cbb_combo", name: "Make it a Combo", value: "combo", priceDelta: 4 }],
+      },
     ],
   });
 
@@ -116,6 +160,7 @@ async function main() {
     tags: [],
     aliases: ["truffle burger"],
     spiceLevel: 0,
+    approxPrepMinutes: 22,
     mods: [],
   });
 
@@ -129,7 +174,26 @@ async function main() {
     tags: ["contains-chicken", "high-protein"],
     aliases: ["chicken bowl", "grilled chicken"],
     spiceLevel: 0,
-    mods: [],
+    approxPrepMinutes: 16,
+    mods: [
+      {
+        name: "Base",
+        required: true,
+        options: [
+          { id: "gcb_base_rice", name: "Brown Rice", value: "brown_rice" },
+          { id: "gcb_base_quinoa", name: "Quinoa", value: "quinoa" },
+          { id: "gcb_base_greens", name: "Mixed Greens", value: "greens" },
+        ],
+      },
+      {
+        name: "Sauce",
+        options: [
+          { id: "gcb_sauce_tahini", name: "Lemon Tahini", value: "tahini" },
+          { id: "gcb_sauce_chimi", name: "Chimichurri", value: "chimichurri" },
+          { id: "gcb_sauce_yogurt", name: "Garlic Yogurt", value: "garlic_yogurt" },
+        ],
+      },
+    ],
   });
 
   await mkItem({
@@ -142,7 +206,18 @@ async function main() {
     tags: ["vegetarian", "vegan"],
     aliases: ["vegan bowl"],
     spiceLevel: 0,
-    mods: [],
+    approxPrepMinutes: 14,
+    mods: [
+      {
+        name: "Base",
+        required: true,
+        options: [
+          { id: "vhb_base_rice", name: "Brown Rice", value: "brown_rice" },
+          { id: "vhb_base_quinoa", name: "Quinoa", value: "quinoa" },
+          { id: "vhb_base_greens", name: "Mixed Greens", value: "greens" },
+        ],
+      },
+    ],
   });
 
   await mkItem({
@@ -155,7 +230,16 @@ async function main() {
     tags: [],
     aliases: [],
     spiceLevel: 0,
-    mods: [],
+    approxPrepMinutes: 12,
+    mods: [
+      {
+        name: "Add Protein",
+        options: [
+          { id: "csl_add_chicken", name: "Add Grilled Chicken", value: "add_chicken", priceDelta: 4 },
+          { id: "csl_add_shrimp", name: "Add Shrimp", value: "add_shrimp", priceDelta: 5 },
+        ],
+      },
+    ],
   });
 
   await mkItem({
@@ -166,9 +250,20 @@ async function main() {
     categoryId: "cat_sides",
     imageGradient: "amber",
     tags: [],
-    aliases: [],
+    aliases: ["fries", "garlic fries", "parmesan fries"],
     spiceLevel: 1,
-    mods: [],
+    approxPrepMinutes: 11,
+    mods: [
+      {
+        name: "Size",
+        required: true,
+        options: [
+          { id: "gpf_size_sm", name: "Small", value: "small" },
+          { id: "gpf_size_md", name: "Medium", value: "medium", priceDelta: 1 },
+          { id: "gpf_size_lg", name: "Large", value: "large", priceDelta: 2 },
+        ],
+      },
+    ],
   });
 
   await mkItem({
@@ -179,9 +274,20 @@ async function main() {
     categoryId: "cat_sides",
     imageGradient: "tomato",
     tags: [],
-    aliases: [],
+    aliases: ["sweet fries"],
     spiceLevel: 0,
-    mods: [],
+    approxPrepMinutes: 12,
+    mods: [
+      {
+        name: "Size",
+        required: true,
+        options: [
+          { id: "spf_size_sm", name: "Small", value: "small" },
+          { id: "spf_size_md", name: "Medium", value: "medium", priceDelta: 1 },
+          { id: "spf_size_lg", name: "Large", value: "large", priceDelta: 2 },
+        ],
+      },
+    ],
   });
 
   await mkItem({
@@ -194,6 +300,7 @@ async function main() {
     tags: ["vegetarian"],
     aliases: [],
     spiceLevel: 0,
+    approxPrepMinutes: 13,
     mods: [],
   });
 
@@ -207,7 +314,17 @@ async function main() {
     tags: [],
     aliases: ["water", "bottled water", "flat water"],
     spiceLevel: 0,
-    mods: [[{ id: "water_size_large", name: "Large Bottle", value: "large", priceDelta: 0.5 }]],
+    approxPrepMinutes: 4,
+    mods: [
+      {
+        name: "Size",
+        required: true,
+        options: [
+          { id: "water_size_regular", name: "Regular", value: "regular" },
+          { id: "water_size_large", name: "Large Bottle", value: "large", priceDelta: 0.5 },
+        ],
+      },
+    ],
   });
 
   await mkItem({
@@ -220,6 +337,7 @@ async function main() {
     tags: [],
     aliases: [],
     spiceLevel: 0,
+    approxPrepMinutes: 4,
     mods: [],
   });
 
@@ -233,7 +351,18 @@ async function main() {
     tags: [],
     aliases: [],
     spiceLevel: 0,
-    mods: [],
+    approxPrepMinutes: 5,
+    mods: [
+      {
+        name: "Size",
+        required: true,
+        options: [
+          { id: "tea_size_sm", name: "Small", value: "small" },
+          { id: "tea_size_md", name: "Medium", value: "medium", priceDelta: 0.75 },
+          { id: "tea_size_lg", name: "Large", value: "large", priceDelta: 1.5 },
+        ],
+      },
+    ],
   });
 
   await mkItem({
@@ -246,7 +375,18 @@ async function main() {
     tags: [],
     aliases: [],
     spiceLevel: 0,
-    mods: [],
+    approxPrepMinutes: 6,
+    mods: [
+      {
+        name: "Size",
+        required: true,
+        options: [
+          { id: "lem_size_sm", name: "Small", value: "small" },
+          { id: "lem_size_md", name: "Medium", value: "medium", priceDelta: 0.75 },
+          { id: "lem_size_lg", name: "Large", value: "large", priceDelta: 1.5 },
+        ],
+      },
+    ],
   });
 
   await mkItem({
@@ -259,6 +399,7 @@ async function main() {
     tags: [],
     aliases: [],
     spiceLevel: 0,
+    approxPrepMinutes: 14,
     mods: [],
   });
 
@@ -272,6 +413,7 @@ async function main() {
     tags: [],
     aliases: [],
     spiceLevel: 0,
+    approxPrepMinutes: 12,
     mods: [],
   });
 }
