@@ -1,180 +1,583 @@
+import type { AuthChallenge, AuthProvider } from "@virido/shared";
 import { router } from "expo-router";
+import * as ExpoLinking from "expo-linking";
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Image,
-  KeyboardAvoidingView,
+  Alert,
+  Linking,
   Platform,
   Pressable,
-  ScrollView,
+  StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Apple, Smartphone } from "lucide-react-native";
 
+import ViridoAuthChrome, {
+  ViridoOrDivider,
+  ViridoOutlineSocialButton,
+  ViridoSecurityNote,
+} from "../../src/components/auth/ViridoAuthChrome";
+import AuthOtpPanel from "../../src/components/auth/AuthOtpPanel";
 import AuthInput from "../../src/components/AuthInput";
-import { useLogin } from "../../src/features/auth/useAuth";
+import { GoogleG } from "../../src/components/landing/LandingArt";
+import { ViridoTheme } from "../../src/constants/theme";
+import {
+  cleanApiError,
+  normalizeIdentifier,
+  validateIdentifier,
+  validatePasswordStrength,
+} from "../../src/features/auth/auth.validation";
+import {
+  isAuthResponse,
+  useCompletePasswordReset,
+  useLogin,
+  useResendOtp,
+  useStartOtp,
+  useStartPasswordReset,
+  useVerifyOtp,
+} from "../../src/features/auth/useAuth";
+import { getApiBaseUrl } from "../../src/lib/api";
+
+const { green, ink, inkSoft, white } = ViridoTheme;
+
+type Panel = "password" | "otp-login" | "verify-login" | "reset-start" | "reset-complete";
+
+const primaryBtnShadow = Platform.select({
+  ios: {
+    shadowColor: green,
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+  },
+  android: { elevation: 6 },
+  web: {
+    boxShadow: "0px 6px 16px rgba(34, 166, 54, 0.35)",
+  },
+  default: {},
+});
 
 export default function SignInScreen() {
-  const insets = useSafeAreaInsets();
   const login = useLogin();
+  const startOtp = useStartOtp();
+  const verifyOtp = useVerifyOtp();
+  const resendOtp = useResendOtp();
+  const startReset = useStartPasswordReset();
+  const completeReset = useCompletePasswordReset();
 
-  const [email, setEmail] = useState("");
+  const [panel, setPanel] = useState<Panel>("password");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
-  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
+  const [resetIdentifier, setResetIdentifier] = useState("");
+  const [resetCode, setResetCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [challenge, setChallenge] = useState<AuthChallenge | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    identifier?: string;
+    password?: string;
+    resetIdentifier?: string;
+    resetCode?: string;
+    newPassword?: string;
+    confirmPassword?: string;
+  }>({});
 
-  function validate() {
+  function validatePasswordLogin() {
     const errs: typeof fieldErrors = {};
-    if (!email.trim()) errs.email = "Email is required";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = "Enter a valid email";
+    const identifierError = validateIdentifier(identifier);
+    if (identifierError) errs.identifier = identifierError;
     if (!password) errs.password = "Password is required";
     setFieldErrors(errs);
     return Object.keys(errs).length === 0;
   }
 
-  async function handleSubmit() {
-    if (!validate()) return;
-    login.mutate({ email: email.trim().toLowerCase(), password });
+  function handlePasswordLogin() {
+    if (!validatePasswordLogin()) return;
+    login.mutate(
+      { identifier: normalizeIdentifier(identifier), password },
+      {
+        onSuccess: (data) => {
+          if (!isAuthResponse(data)) {
+            setChallenge(data.challenge);
+            setPanel("verify-login");
+          }
+        },
+      },
+    );
+  }
+
+  function startOtpLogin() {
+    const identifierError = validateIdentifier(identifier);
+    if (identifierError) {
+      setFieldErrors((e) => ({ ...e, identifier: identifierError }));
+      return;
+    }
+    startOtp.mutate(
+      { identifier: normalizeIdentifier(identifier), purpose: "login" },
+      {
+        onSuccess: (data) => {
+          if (!isAuthResponse(data)) {
+            setChallenge(data.challenge);
+            setPanel("verify-login");
+          }
+        },
+      },
+    );
+  }
+
+  function beginReset() {
+    setResetIdentifier(identifier);
+    setPanel("reset-start");
+    setFieldErrors({});
+  }
+
+  function requestReset() {
+    const identifierError = validateIdentifier(resetIdentifier);
+    if (identifierError) {
+      setFieldErrors((e) => ({ ...e, resetIdentifier: identifierError }));
+      return;
+    }
+    startReset.mutate(
+      { identifier: normalizeIdentifier(resetIdentifier) },
+      {
+        onSuccess: (data) => {
+          if (!isAuthResponse(data)) {
+            setChallenge(data.challenge);
+            setPanel("reset-complete");
+          }
+        },
+      },
+    );
+  }
+
+  function submitReset() {
+    const errs: typeof fieldErrors = {};
+    const cleanCode = resetCode.replace(/\D/g, "");
+    const passwordError = validatePasswordStrength(newPassword);
+    if (!/^\d{6}$/.test(cleanCode)) errs.resetCode = "Enter the 6-digit code";
+    if (passwordError) errs.newPassword = passwordError;
+    if (newPassword !== confirmPassword) errs.confirmPassword = "Passwords do not match";
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0 || !challenge) return;
+
+    completeReset.mutate({
+      challengeId: challenge.challengeId,
+      code: cleanCode,
+      newPassword,
+    });
+  }
+
+  function resendCurrentCode() {
+    if (!challenge) return;
+    resendOtp.mutate(challenge.challengeId, {
+      onSuccess: (data) => {
+        if (!isAuthResponse(data)) setChallenge(data.challenge);
+      },
+    });
+  }
+
+  async function startBrowserOAuth(provider: AuthProvider) {
+    try {
+      const redirectUri = ExpoLinking.createURL("/oauth-callback");
+      const url = `${getApiBaseUrl()}/api/auth/oauth/${provider}/start?redirectUri=${encodeURIComponent(redirectUri)}`;
+      await Linking.openURL(url);
+    } catch (err) {
+      Alert.alert(
+        "Sign in unavailable",
+        err instanceof Error ? err.message : "Could not start provider sign in.",
+      );
+    }
+  }
+
+  function renderPasswordPanel() {
+    return (
+      <>
+        <AuthInput
+          label="Email or phone number"
+          icon="mail"
+          placeholder="name@example.com or (555) 123-4567"
+          value={identifier}
+          onChangeText={(t) => {
+            setIdentifier(t);
+            setFieldErrors((e) => ({ ...e, identifier: undefined }));
+          }}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          error={fieldErrors.identifier}
+        />
+
+        <AuthInput
+          label="Password"
+          icon="lock"
+          placeholder="Enter your password"
+          value={password}
+          onChangeText={(t) => {
+            setPassword(t);
+            setFieldErrors((e) => ({ ...e, password: undefined }));
+          }}
+          isPassword
+          error={fieldErrors.password}
+        />
+
+        <View style={styles.inlineActions}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setPanel("otp-login")}
+            style={styles.inlineActionHit}
+          >
+            <Text style={styles.inlineAction}>Use a one-time code</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Forgot password"
+            onPress={beginReset}
+            style={styles.inlineActionHit}
+          >
+            <Text style={styles.inlineAction}>Forgot Password?</Text>
+          </Pressable>
+        </View>
+
+        {login.isError && <ErrorBanner message={cleanApiError(login.error, "Sign in failed. Please try again.")} />}
+
+        <PrimaryAction
+          label="Sign In"
+          pending={login.isPending}
+          onPress={handlePasswordLogin}
+        />
+      </>
+    );
+  }
+
+  function renderOtpLoginPanel() {
+    return (
+      <>
+        <View style={styles.panelHeader}>
+          <Text style={styles.panelTitle}>Sign in with a code</Text>
+          <Text style={styles.panelBody}>
+            Enter the email or phone number linked to your Virido account.
+          </Text>
+        </View>
+        <AuthInput
+          label="Email or phone number"
+          icon="phone"
+          placeholder="name@example.com or (555) 123-4567"
+          value={identifier}
+          onChangeText={(t) => {
+            setIdentifier(t);
+            setFieldErrors((e) => ({ ...e, identifier: undefined }));
+          }}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          error={fieldErrors.identifier}
+        />
+        {startOtp.isError && <ErrorBanner message={cleanApiError(startOtp.error, "Could not send a code.")} />}
+        <PrimaryAction
+          label="Send Code"
+          pending={startOtp.isPending}
+          onPress={startOtpLogin}
+        />
+        <Pressable
+          onPress={() => setPanel("password")}
+          accessibilityRole="button"
+          style={styles.centerAction}
+        >
+          <Text style={styles.centerActionText}>Use password instead</Text>
+        </Pressable>
+      </>
+    );
+  }
+
+  function renderResetStartPanel() {
+    return (
+      <>
+        <View style={styles.panelHeader}>
+          <Text style={styles.panelTitle}>Reset your password</Text>
+          <Text style={styles.panelBody}>
+            We will send a verification code to the email or phone on your account.
+          </Text>
+        </View>
+        <AuthInput
+          label="Email or phone number"
+          icon="mail"
+          placeholder="Where should we send the code?"
+          value={resetIdentifier}
+          onChangeText={(t) => {
+            setResetIdentifier(t);
+            setFieldErrors((e) => ({ ...e, resetIdentifier: undefined }));
+          }}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          error={fieldErrors.resetIdentifier}
+        />
+        {startReset.isError && <ErrorBanner message={cleanApiError(startReset.error, "Could not send a reset code.")} />}
+        <PrimaryAction
+          label="Send Reset Code"
+          pending={startReset.isPending}
+          onPress={requestReset}
+        />
+        <Pressable
+          onPress={() => setPanel("password")}
+          accessibilityRole="button"
+          style={styles.centerAction}
+        >
+          <Text style={styles.centerActionText}>Back to sign in</Text>
+        </Pressable>
+      </>
+    );
+  }
+
+  function renderResetCompletePanel() {
+    return (
+      <>
+        <View style={styles.panelHeader}>
+          <Text style={styles.panelTitle}>Create a new password</Text>
+          <Text style={styles.panelBody}>
+            Use the code sent to {challenge?.destinationMasked ?? "your account"}.
+          </Text>
+        </View>
+        <AuthInput
+          label="Verification code"
+          icon="lock"
+          placeholder="000000"
+          value={resetCode}
+          onChangeText={(t) => {
+            setResetCode(t.replace(/\D/g, "").slice(0, 6));
+            setFieldErrors((e) => ({ ...e, resetCode: undefined }));
+          }}
+          keyboardType="number-pad"
+          textContentType="oneTimeCode"
+          autoComplete="one-time-code"
+          maxLength={6}
+          error={fieldErrors.resetCode}
+        />
+        <AuthInput
+          label="New password"
+          icon="lock"
+          placeholder="Create a strong password"
+          value={newPassword}
+          onChangeText={(t) => {
+            setNewPassword(t);
+            setFieldErrors((e) => ({ ...e, newPassword: undefined }));
+          }}
+          isPassword
+          error={fieldErrors.newPassword}
+        />
+        <AuthInput
+          label="Confirm password"
+          icon="lock"
+          placeholder="Confirm your password"
+          value={confirmPassword}
+          onChangeText={(t) => {
+            setConfirmPassword(t);
+            setFieldErrors((e) => ({ ...e, confirmPassword: undefined }));
+          }}
+          isPassword
+          error={fieldErrors.confirmPassword}
+        />
+        {completeReset.isError && <ErrorBanner message={cleanApiError(completeReset.error, "Could not reset your password.")} />}
+        <PrimaryAction
+          label="Reset Password"
+          pending={completeReset.isPending}
+          onPress={submitReset}
+        />
+        <Pressable
+          onPress={resendCurrentCode}
+          disabled={resendOtp.isPending}
+          accessibilityRole="button"
+          style={styles.centerAction}
+        >
+          <Text style={styles.centerActionText}>
+            {resendOtp.isPending ? "Sending..." : "Resend code"}
+          </Text>
+        </Pressable>
+      </>
+    );
+  }
+
+  function renderBody() {
+    if (panel === "verify-login" && challenge) {
+      return (
+        <AuthOtpPanel
+          challenge={challenge}
+          title="Verify this sign in"
+          submitLabel="Verify and Sign In"
+          isPending={verifyOtp.isPending}
+          error={verifyOtp.isError ? cleanApiError(verifyOtp.error, "Verification failed.") : undefined}
+          onSubmit={(code) => verifyOtp.mutate({ challengeId: challenge.challengeId, code })}
+          onResend={resendCurrentCode}
+          resendPending={resendOtp.isPending}
+          onCancel={() => {
+            setChallenge(null);
+            setPanel("password");
+          }}
+        />
+      );
+    }
+    if (panel === "otp-login") return renderOtpLoginPanel();
+    if (panel === "reset-start") return renderResetStartPanel();
+    if (panel === "reset-complete") return renderResetCompletePanel();
+    return renderPasswordPanel();
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#1F1A17" }}>
-      {/* Hero Header */}
-      <View
-        style={{
-          paddingTop: insets.top + 24,
-          paddingBottom: 40,
-          paddingHorizontal: 28,
-          alignItems: "center",
-        }}
-      >
-        <Image
-          source={require("../../assets/lockup.png")}
-          style={{ width: 240, height: 96, marginBottom: 12 }}
-          resizeMode="contain"
-          accessibilityRole="image"
-          accessibilityLabel="Virido"
-        />
-        <Text style={{ color: "#7A6A60", fontSize: 15, marginTop: 6, textAlign: "center" }}>
-          Your table awaits
-        </Text>
-      </View>
+    <ViridoAuthChrome
+      mode="sign-in"
+      title="Welcome Back!"
+      subtitle="Sign in securely with a password, provider account, or one-time code."
+      footer={(
+        <>
+          <Text style={styles.footerMuted}>Don't have an account? </Text>
+          <Pressable onPress={() => router.replace("/(auth)/sign-up")} accessibilityRole="link">
+            <Text style={styles.footerLink}>Sign Up</Text>
+          </Pressable>
+        </>
+      )}
+    >
+      {renderBody()}
 
-      {/* Form Card */}
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={{ flexGrow: 1 }}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: "#FBF7F2",
-              borderTopLeftRadius: 32,
-              borderTopRightRadius: 32,
-              paddingHorizontal: 24,
-              paddingTop: 32,
-              paddingBottom: insets.bottom + 24,
-            }}
-          >
-            <Text
-              style={{
-                fontSize: 22,
-                fontWeight: "700",
-                color: "#1F1A17",
-                marginBottom: 6,
-              }}
-            >
-              Welcome back
-            </Text>
-            <Text style={{ fontSize: 14, color: "#7A6A60", marginBottom: 28 }}>
-              Sign in to continue your experience
-            </Text>
+      {panel === "password" ? (
+        <>
+          <ViridoOrDivider />
 
-            <AuthInput
-              label="Email address"
-              value={email}
-              onChangeText={(t) => { setEmail(t); setFieldErrors((e) => ({ ...e, email: undefined })); }}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              error={fieldErrors.email}
-            />
+          <ViridoOutlineSocialButton
+            label="Continue with Google"
+            icon={<GoogleG size={21} />}
+            onPress={() => void startBrowserOAuth("google")}
+          />
+          <ViridoOutlineSocialButton
+            label="Continue with Apple"
+            icon={<Apple size={21} color={ink} />}
+            onPress={() => void startBrowserOAuth("apple")}
+          />
+          <ViridoOutlineSocialButton
+            label="Continue with Phone Number"
+            icon={<Smartphone size={21} color={green} strokeWidth={2.2} />}
+            onPress={() => setPanel("otp-login")}
+          />
+        </>
+      ) : null}
 
-            <AuthInput
-              label="Password"
-              value={password}
-              onChangeText={(t) => { setPassword(t); setFieldErrors((e) => ({ ...e, password: undefined })); }}
-              isPassword
-              error={fieldErrors.password}
-            />
+      <ViridoSecurityNote />
+    </ViridoAuthChrome>
+  );
+}
 
-            {login.isError && (
-              <View
-                style={{
-                  backgroundColor: "#FEF2F2",
-                  borderWidth: 1,
-                  borderColor: "#FECACA",
-                  borderRadius: 10,
-                  padding: 12,
-                  marginBottom: 16,
-                }}
-              >
-                <Text style={{ color: "#DC2626", fontSize: 13, textAlign: "center" }}>
-                  {login.error instanceof Error
-                    ? login.error.message.replace(/^Request failed \(\d+ [^)]+\): /, "")
-                    : "Sign in failed. Please try again."}
-                </Text>
-              </View>
-            )}
-
-            <TouchableOpacity
-              onPress={handleSubmit}
-              disabled={login.isPending}
-              activeOpacity={0.85}
-              style={{
-                backgroundColor: "#D9531E",
-                borderRadius: 14,
-                height: 56,
-                alignItems: "center",
-                justifyContent: "center",
-                marginTop: 4,
-                shadowColor: "#D9531E",
-                shadowOffset: { width: 0, height: 6 },
-                shadowOpacity: 0.35,
-                shadowRadius: 12,
-                elevation: 8,
-                opacity: login.isPending ? 0.75 : 1,
-              }}
-            >
-              {login.isPending ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={{ color: "#fff", fontSize: 16, fontWeight: "700", letterSpacing: 0.2 }}>
-                  Sign In
-                </Text>
-              )}
-            </TouchableOpacity>
-
-            <View style={{ flexDirection: "row", alignItems: "center", marginVertical: 24 }}>
-              <View style={{ flex: 1, height: 1, backgroundColor: "#E8E0DA" }} />
-              <Text style={{ color: "#7A6A60", fontSize: 12, marginHorizontal: 12 }}>or</Text>
-              <View style={{ flex: 1, height: 1, backgroundColor: "#E8E0DA" }} />
-            </View>
-
-            <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center" }}>
-              <Text style={{ color: "#7A6A60", fontSize: 14 }}>New to Virido? </Text>
-              <Pressable onPress={() => router.replace("/(auth)/sign-up")}>
-                <Text style={{ color: "#D9531E", fontSize: 14, fontWeight: "700" }}>Create account</Text>
-              </Pressable>
-            </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+function ErrorBanner({ message }: { message: string }) {
+  return (
+    <View style={styles.errBanner}>
+      <Text style={styles.errBannerText}>{message}</Text>
     </View>
   );
 }
+
+function PrimaryAction({
+  label,
+  pending,
+  onPress,
+}: {
+  label: string;
+  pending: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={pending}
+      activeOpacity={0.88}
+      style={[styles.primaryBtn, primaryBtnShadow, pending && styles.primaryBtnDisabled]}
+    >
+      {pending ? <ActivityIndicator color={white} /> : <Text style={styles.primaryBtnLabel}>{label}</Text>}
+    </TouchableOpacity>
+  );
+}
+
+const styles = StyleSheet.create({
+  inlineActions: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
+    marginTop: -10,
+    marginBottom: 14,
+  },
+  inlineActionHit: {
+    paddingVertical: 4,
+  },
+  inlineAction: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: green,
+  },
+  panelHeader: {
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  panelTitle: {
+    color: ink,
+    fontSize: 20,
+    fontWeight: "800",
+    textAlign: "center",
+  },
+  panelBody: {
+    color: inkSoft,
+    fontSize: 13,
+    fontWeight: "500",
+    lineHeight: 19,
+    textAlign: "center",
+    marginTop: 6,
+  },
+  errBanner: {
+    backgroundColor: "#FEF2F2",
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
+  },
+  errBannerText: {
+    color: "#DC2626",
+    fontSize: 13,
+    textAlign: "center",
+    fontWeight: "500",
+  },
+  primaryBtn: {
+    backgroundColor: green,
+    borderRadius: 999,
+    height: 52,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  primaryBtnDisabled: {
+    opacity: 0.72,
+  },
+  primaryBtnLabel: {
+    color: white,
+    fontSize: 17,
+    fontWeight: "700",
+  },
+  centerAction: {
+    alignSelf: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 12,
+  },
+  centerActionText: {
+    color: green,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  footerMuted: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: inkSoft,
+  },
+  footerLink: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: green,
+  },
+});

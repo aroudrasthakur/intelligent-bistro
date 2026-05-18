@@ -1,136 +1,319 @@
 import { router } from "expo-router";
-import { Sparkles } from "lucide-react-native";
+import {
+  Bell,
+  ChevronDown,
+  MapPin,
+  SlidersHorizontal,
+  Sparkles,
+} from "lucide-react-native";
 import { useMemo, useState } from "react";
-import { Image, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import CategoryPill from "../src/components/CategoryPill";
 import EmptyCartState from "../src/components/EmptyCartState";
 import ErrorState from "../src/components/ErrorState";
 import { LoadingSkeletonCard } from "../src/components/LoadingSkeleton";
-import MenuCard from "../src/components/MenuCard";
-import SectionHeader from "../src/components/SectionHeader";
-import type { MenuItemDto } from "@virido/shared";
-import { useMenu } from "../src/features/menu/useMenu";
-import { useCartStore } from "../src/features/cart/cart.store";
+import HomeBottomNav from "../src/components/home/HomeBottomNav";
+import HomeFloatingAiChat from "../src/components/home/HomeFloatingAiChat";
+import RestaurantPreviewCard from "../src/components/home/RestaurantPreviewCard";
+import { BistroTheme, ViridoTheme } from "../src/constants/theme";
 import { useAuthStore } from "../src/features/auth/auth.store";
+import { useCartStore } from "../src/features/cart/cart.store";
+import {
+  HOME_CUISINE_CHIPS,
+  previewFromRestaurant,
+} from "../src/features/home/mockRestaurants";
+import { useNearbyRestaurants } from "../src/features/restaurants/useNearbyRestaurants";
+import {
+  iosRubberBandHorizontalScrollProps,
+  iosRubberBandVerticalScrollProps,
+} from "../src/lib/iosRubberBandScroll";
 
-export default function MenuScreen() {
-  const menu = useMenu();
-  const [cat, setCat] = useState<string | "all">("all");
-  const resetForDemo = useCartStore((s) => s.resetForDemo);
+export default function HomeScreen() {
+  const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
+  const resetForDemo = useCartStore((s) => s.resetForDemo);
+  const cartCount = useCartStore((s) => s.getItemCount());
+  const draftCount = useCartStore((s) => s.drafts.length);
+  const hasCartBar = cartCount > 0 || draftCount > 0;
 
-  const categoriesSorted = useMemo(() => [...(menu.data?.categories ?? [])].sort((a, b) => a.displayOrder - b.displayOrder), [menu.data?.categories]);
+  const [cuisine, setCuisine] = useState<string>("all");
+  const [search, setSearch] = useState("");
+  const discovery = useNearbyRestaurants(search);
 
-  const itemsFiltered = useMemo(() => {
-    const items = menu.data?.items ?? [];
-    const onlyAvail = items.filter((i) => i.isAvailable && (cat === "all" ? true : i.categoryId === cat));
-    return onlyAvail;
-  }, [menu.data?.items, cat]);
+  const restaurantPreviews = useMemo(
+    () => (discovery.nearby.data?.restaurants ?? []).map(previewFromRestaurant),
+    [discovery.nearby.data?.restaurants],
+  );
 
-  const grouped = useMemo(() => {
-    const by = new Map<string, MenuItemDto[]>();
-    for (const item of itemsFiltered) {
-      const arr = by.get(item.categoryId) ?? [];
-      arr.push(item);
-      by.set(item.categoryId, arr);
+  const filteredRestaurants = useMemo(() => {
+    let list = restaurantPreviews;
+    if (cuisine !== "all") {
+      list = list.filter((r) => r.cuisineTags.includes(cuisine));
     }
-    const order = [...categoriesSorted].map((c) => c.id);
-    return order
-      .map((id) => {
-        const meta = categoriesSorted.find((c) => c.id === id)!;
-        return { id, name: meta.name, items: by.get(id) ?? [] };
-      })
-      .filter((g) => g.items.length > 0);
-  }, [categoriesSorted, itemsFiltered]);
+    const q = search.trim().toLowerCase();
+    if (q) {
+      list = list.filter(
+        (r) =>
+          r.name.toLowerCase().includes(q) ||
+          r.cuisines.toLowerCase().includes(q),
+      );
+    }
+    return list;
+  }, [cuisine, restaurantPreviews, search]);
 
-  if (menu.isLoading)
+  if (discovery.location.isLoading || (discovery.location.data?.status === "granted" && discovery.nearby.isLoading)) {
     return (
-      <View className="flex-1 px-5 pt-4">
+      <View className="flex-1 px-5 pt-4 bg-bistro-bg">
         {[1, 2, 3, 4].map((i) => (
           <LoadingSkeletonCard key={i} />
         ))}
       </View>
     );
+  }
 
-  if (menu.isError) {
-    const detail =
-      menu.error instanceof Error ? menu.error.message : "Could not load the menu. Is the API running on port 4000?";
+  if (discovery.location.data?.status === "denied") {
     return (
-      <View className="flex-1 p-5">
-        <ErrorState message={detail} onRetry={() => void menu.refetch()} />
+      <View className="flex-1 p-5 bg-bistro-bg justify-center">
+        <EmptyCartState
+          variant="menu"
+          title="Enable location to find restaurants near you"
+          subtitle="Virido uses your location to discover real nearby restaurants. You can retry after enabling location permission."
+          browseLabel="Retry location"
+          onBrowse={() => void discovery.refresh()}
+        />
       </View>
     );
   }
 
+  if (discovery.location.data?.status === "error" || discovery.nearby.isError) {
+    const detail =
+      discovery.location.data?.status === "error"
+        ? discovery.location.data.message
+        : discovery.nearby.error instanceof Error
+          ? discovery.nearby.error.message
+          : "Could not load nearby restaurants. Is the API running on port 4000?";
+    return (
+      <View className="flex-1 p-5 bg-bistro-bg">
+        <ErrorState message={detail} onRetry={() => void discovery.refresh()} />
+      </View>
+    );
+  }
+
+  const bottomNavLift = hasCartBar ? 82 : 0;
+  const fabBottomOffset = bottomNavLift + 118 + Math.max(insets.bottom, 10);
+  const bottomPad = 220 + Math.max(insets.bottom, 8) + bottomNavLift;
+
   return (
-    <View className="flex-1">
+    <View className="flex-1 bg-bistro-bg">
       <ScrollView
-        className="flex-1 px-5 pt-2"
-        refreshControl={<RefreshControl refreshing={menu.isRefetching} onRefresh={() => void menu.refetch()} />}
+        className="flex-1"
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: Math.max(insets.top, 12),
+          paddingBottom: bottomPad,
+        }}
+        {...iosRubberBandVerticalScrollProps}
+        refreshControl={
+          <RefreshControl
+            refreshing={discovery.location.isFetching || discovery.nearby.isRefetching}
+            onRefresh={() => void discovery.refresh()}
+          />
+        }
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <Pressable onLongPress={() => void resetForDemo()}>
-          <View className="rounded-3xl bg-bistro-primary p-6 mb-4">
-            <View className="flex-row justify-between items-start">
-              <View className="flex-1">
-                <Text className="text-white/60 text-xs mb-1">
-                  {user ? `Welcome, ${user.name.split(" ")[0]}` : "Tonight on Virido"}
+        <View className="flex-row items-start justify-between mb-4">
+          <View className="flex-row items-center gap-2 flex-1">
+            <MapPin size={22} color={ViridoTheme.green} strokeWidth={2.4} />
+            <View>
+              <Text className="text-bistro-muted text-xs font-medium">
+                Deliver to
+              </Text>
+              <Pressable className="flex-row items-center gap-1">
+                <Text className="text-bistro-primary font-bold text-base">
+                  Home
                 </Text>
-                <Text className="text-white text-3xl font-extrabold">Seasonal comforts</Text>
-                <Text className="text-white/80 mt-2">
-                  Elegant plates, handcrafted drinks, and a concierge that listens.
-                </Text>
-              </View>
-              <View className="items-center justify-center pt-1">
-                <Image
-                  source={require("../assets/icon.png")}
-                  style={{ width: 56, height: 56 }}
-                  resizeMode="contain"
-                  accessibilityRole="image"
-                  accessibilityLabel="Virido logo"
-                />
-              </View>
+                <ChevronDown size={18} color={BistroTheme.muted} strokeWidth={2.2} />
+              </Pressable>
             </View>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Notifications"
+            hitSlop={10}
+            className="relative p-2"
+          >
+            <Bell size={24} color={BistroTheme.primary} strokeWidth={2} />
+            <View
+              className="absolute top-2 right-2 w-2 h-2 rounded-full"
+              style={{ backgroundColor: ViridoTheme.green }}
+            />
+          </Pressable>
+        </View>
+
+        <Pressable onLongPress={() => void resetForDemo()} delayLongPress={800}>
+          <View
+            className="flex-row items-center bg-bistro-card rounded-full border px-4 py-3.5 mb-5"
+            style={{ borderColor: BistroTheme.line }}
+          >
+            <Sparkles size={22} color={ViridoTheme.green} strokeWidth={2.2} />
+            <TextInput
+              className="flex-1 ml-3 text-bistro-primary text-[15px] py-0"
+              placeholder="Ask AI or search for restaurants or cuisines..."
+              placeholderTextColor={BistroTheme.muted}
+              value={search}
+              onChangeText={setSearch}
+              returnKeyType="search"
+            />
+            <SlidersHorizontal
+              size={22}
+              color={ViridoTheme.green}
+              strokeWidth={2.2}
+            />
           </View>
         </Pressable>
 
-        <SectionHeader title="Browse" subtitle="Tap a chip to filter categories." />
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4">
-          <CategoryPill label="All" active={cat === "all"} onPress={() => setCat("all")} />
-          {categoriesSorted.map((c) => (
-            <CategoryPill key={c.id} label={c.name} active={cat === c.id} onPress={() => setCat(c.id)} />
-          ))}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          className="mb-5 -mx-1"
+          contentContainerStyle={{ paddingHorizontal: 4, gap: 12 }}
+          {...iosRubberBandHorizontalScrollProps}
+        >
+          {HOME_CUISINE_CHIPS.map((c) => {
+            const active = cuisine === c.id;
+            return (
+              <Pressable
+                key={c.id}
+                onPress={() => setCuisine(c.id)}
+                className="items-center w-[76px]"
+              >
+                <View
+                  className="w-[68px] h-[68px] rounded-full items-center justify-center mb-2 border-2"
+                  style={{
+                    backgroundColor: active ? ViridoTheme.green : ViridoTheme.white,
+                    borderColor: active ? ViridoTheme.green : BistroTheme.line,
+                  }}
+                >
+                  <Text
+                    className="text-2xl"
+                    style={{ opacity: active ? 1 : 0.95 }}
+                  >
+                    {c.emoji}
+                  </Text>
+                </View>
+                <Text
+                  className="text-xs font-semibold text-center"
+                  numberOfLines={1}
+                  style={{ color: active ? ViridoTheme.green : BistroTheme.muted }}
+                >
+                  {c.label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </ScrollView>
 
-        {itemsFiltered.length ? null : (
+        <View
+          className="rounded-3xl p-5 mb-6 overflow-hidden"
+          style={{
+            backgroundColor: ViridoTheme.greenSoft,
+          }}
+        >
+          <View className="flex-row flex-wrap items-center gap-2 mb-2">
+            <Sparkles size={16} color={ViridoTheme.greenDeep} strokeWidth={2.4} />
+            <Text
+              className="text-xs font-bold uppercase tracking-wide"
+              style={{ color: ViridoTheme.greenDeep }}
+            >
+              Powered by Agentic AI
+            </Text>
+          </View>
+          <Text className="text-bistro-primary text-xl font-extrabold leading-7 mb-2">
+            AI makes it <Text style={{ color: ViridoTheme.green }}>personal</Text>.
+            {"\n"}
+            You enjoy the <Text style={{ color: ViridoTheme.green }}>best</Text>.
+          </Text>
+          <Text className="text-bistro-muted text-sm leading-5 mb-4">
+            Recommendations adapt to your tastes, reorder patterns, and mood -
+            so every delivery feels tailored.
+          </Text>
+          <Pressable
+            onPress={() => router.push("/assistant")}
+            className="self-start flex-row items-center gap-2 px-5 py-2.5 rounded-full"
+            style={{ backgroundColor: ViridoTheme.green }}
+          >
+            <Sparkles size={18} color="#fff" strokeWidth={2.4} />
+            <Text className="text-white font-bold text-sm">Chat with AI</Text>
+          </Pressable>
+        </View>
+
+        <View className="flex-row items-end justify-between mb-3">
+          <View>
+            <Text className="text-bistro-primary text-xl font-extrabold">
+              Popular Near You
+            </Text>
+            {discovery.nearby.data?.fallback ? (
+              <Text className="text-bistro-muted text-xs mt-1">
+                Showing curated fallback restaurants.
+              </Text>
+            ) : null}
+          </View>
+          <Text className="text-xs font-semibold" style={{ color: ViridoTheme.green }}>
+            {discovery.nearby.data?.source === "google_places" ? "Live" : "Demo"}
+          </Text>
+        </View>
+
+        {filteredRestaurants.length ? (
+          filteredRestaurants.map((r) => (
+            <RestaurantPreviewCard
+              key={r.id}
+              restaurant={r}
+              onPress={() =>
+                router.push({
+                  pathname: "/restaurant/[id]",
+                  params: {
+                    id: r.id,
+                    name: r.name,
+                    cuisines: r.cuisines,
+                    rating: String(r.rating),
+                    eta: `${r.etaMin}-${r.etaMax}`,
+                    fee: r.feeLabel,
+                  },
+                })
+              }
+            />
+          ))
+        ) : (
           <EmptyCartState
             variant="menu"
-            title="Nothing in this filter"
-            subtitle="Try switching categories or browse the full menu again."
-            onBrowse={() => setCat("all")}
+            title="No restaurants match"
+            subtitle="Try another cuisine filter or clear your search."
+            browseLabel="Clear filters"
+            onBrowse={() => {
+              setSearch("");
+              setCuisine("all");
+            }}
           />
         )}
 
-        {grouped.map((g) => (
-          <View key={g.id} className="mb-6">
-            <Text className="text-lg font-bold text-bistro-primary mb-3">{g.name}</Text>
-            {g.items.map((item) => (
-              <MenuCard key={item.id} item={item} onPress={(it) => router.push(`/item/${it.id}`)} />
-            ))}
-          </View>
-        ))}
-
-        <View className="h-44" />
+        {user ? (
+          <Text className="text-center text-bistro-muted text-xs mt-2">
+            Signed in as {user.email ?? user.phone ?? "provider account"}
+          </Text>
+        ) : null}
       </ScrollView>
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push("/assistant")}
-        className="absolute bottom-36 right-5 h-14 w-14 rounded-full bg-bistro-accent items-center justify-center shadow-lg shadow-black/20"
-      >
-        <Sparkles color="#fff" />
-      </Pressable>
+      <HomeBottomNav bottomLift={bottomNavLift} />
+      <HomeFloatingAiChat bottomOffset={fabBottomOffset} />
     </View>
   );
 }

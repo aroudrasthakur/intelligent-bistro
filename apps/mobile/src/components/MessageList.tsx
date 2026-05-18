@@ -12,6 +12,7 @@ import {
 
 import { BistroTheme } from "../constants/theme";
 import type { AssistantChatTurn } from "../features/assistant/assistantSessions.store";
+import { iosRubberBandVerticalScrollProps } from "../lib/iosRubberBandScroll";
 import ChatBubble from "./ChatBubble";
 
 type Props = {
@@ -74,6 +75,7 @@ export default function MessageList({ turns, onRetry, emptySlot }: Props) {
           data={turns}
           renderItem={renderItem}
           keyExtractor={(t) => t.id}
+          {...iosRubberBandVerticalScrollProps}
           keyboardShouldPersistTaps="handled"
           onScroll={onScroll}
           scrollEventThrottle={64}

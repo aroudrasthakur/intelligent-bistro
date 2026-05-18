@@ -1,5 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  // Required on web: default `media` + css-interop's color-scheme sync throws
+  // "Cannot manually set color scheme..." (nativewind/nativewind#1489).
+  darkMode: "class",
   content: [
     "./app/**/*.{tsx,ts,jsx,js}",
     "./src/**/*.{tsx,ts,jsx,js}",

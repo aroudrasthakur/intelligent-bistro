@@ -4,6 +4,7 @@ import { ShoppingBag } from "lucide-react-native";
 
 import { useCartStore } from "../features/cart/cart.store";
 import { formatPrice } from "../lib/formatPrice";
+import { shadowCartBar } from "../lib/crossPlatformShadow";
 import { hapticTap } from "../lib/haptics";
 
 export default function BottomCartBar() {
@@ -28,7 +29,8 @@ export default function BottomCartBar() {
           hapticTap();
           router.push("/cart");
         }}
-        className="rounded-2xl bg-bistro-primary px-4 py-3 flex-row items-center justify-between shadow-lg shadow-black/20"
+        style={shadowCartBar}
+        className="rounded-2xl bg-bistro-primary px-4 py-3 flex-row items-center justify-between"
       >
         <View className="flex-row items-center gap-2">
           <ShoppingBag color="#FBF7F2" size={20} strokeWidth={2} />

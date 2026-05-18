@@ -4,12 +4,17 @@ import { ScrollView, Text, View } from "react-native";
 
 import PrimaryButton from "../../src/components/PrimaryButton";
 import { formatPrice } from "../../src/lib/formatPrice";
+import { iosRubberBandVerticalScrollProps } from "../../src/lib/iosRubberBandScroll";
 
 export default function CheckoutSuccessScreen() {
   const p = useLocalSearchParams<{ orderId: string; eta: string; itemCount: string; subtotal: string }>();
 
   return (
-    <ScrollView className="flex-1 px-6 pt-6 bg-bistro-bg" contentContainerStyle={{ paddingBottom: 48 }}>
+    <ScrollView
+      className="flex-1 px-6 pt-6 bg-bistro-bg"
+      contentContainerStyle={{ paddingBottom: 48 }}
+      {...iosRubberBandVerticalScrollProps}
+    >
       <View className="items-center mb-8">
         <View className="h-16 w-16 rounded-full bg-bistro-sage/30 items-center justify-center mb-4">
           <PartyPopper color="#2F5F4F" size={32} />

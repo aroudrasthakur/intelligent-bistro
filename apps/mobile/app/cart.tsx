@@ -11,6 +11,7 @@ import type { DraftCart } from "../src/features/cart/cart.store";
 import { useCartStore } from "../src/features/cart/cart.store";
 import { useMenu } from "../src/features/menu/useMenu";
 import { fetchJson } from "../src/lib/api";
+import { iosRubberBandVerticalScrollProps } from "../src/lib/iosRubberBandScroll";
 
 function draftLineUnits(d: DraftCart): number {
   return d.items.reduce((sum, line) => sum + line.quantity, 0);
@@ -109,7 +110,11 @@ export default function CartScreen() {
 
   return (
     <View className="flex-1">
-      <ScrollView className="flex-1 px-5 pt-4" contentContainerStyle={{ paddingBottom: 140 }}>
+      <ScrollView
+        className="flex-1 px-5 pt-4"
+        contentContainerStyle={{ paddingBottom: 140 }}
+        {...iosRubberBandVerticalScrollProps}
+      >
         {!items.length && drafts.length ? (
           <Text className="text-bistro-muted mb-4">
             Your cart is empty. Use a draft below or add items from the menu.

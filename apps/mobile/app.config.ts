@@ -1,21 +1,21 @@
 import type { ExpoConfig } from "expo/config";
 
 /**
- * Splash / native chrome colors only. Must match `BistroTheme.bg` in `./src/constants/theme.ts`.
- * Inlined because Expo evaluates `app.config` with Node resolution, which fails to resolve a secondary `./src/.../*.ts` import on Windows.
+ * Splash / native chrome colors only. Must match BistroTheme.bg in src/constants/theme.ts.
+ * Inlined because Expo evaluates app.config with Node resolution on Windows.
  */
 const VIRIDO_BG = "#FBF7F2";
 
-/** API origin for TanStack queries (see apps/mobile/.env.example). Prefer EXPO_PUBLIC_API_BASE_URL — loaded from apps/mobile/.env by Expo CLI. */
+/** API origin for TanStack queries. Prefer EXPO_PUBLIC_API_BASE_URL from apps/mobile/.env. */
 const resolvedApiUrl = process.env.EXPO_PUBLIC_API_BASE_URL ?? "http://localhost:4000";
 
 if (resolvedApiUrl.includes(":8081")) {
   console.warn(
-    "[Virido] EXPO_PUBLIC_API_BASE_URL points at port 8081 (Expo Metro). The REST API runs on port 4000 — set e.g. http://YOUR_LAN_IP:4000 or the menu will load HTML instead of JSON.",
+    "[Virido] EXPO_PUBLIC_API_BASE_URL points at port 8081 (Expo Metro). The REST API runs on port 4000; set e.g. http://YOUR_LAN_IP:4000 or the menu will load HTML instead of JSON.",
   );
 }
 
-/** When using Expo tunnel / `hostUri` is not a reachable LAN hostname, substitute this machine host for localhost in the API URL (see apps/mobile/.env.example). */
+/** Substitute this machine host for localhost when Expo tunnel hostUri is not LAN-routable. */
 const apiDevSubstitutionHost = process.env.EXPO_PUBLIC_API_DEV_HOST?.trim() || undefined;
 
 export default (): ExpoConfig => ({
@@ -32,7 +32,13 @@ export default (): ExpoConfig => ({
     resizeMode: "contain",
     backgroundColor: VIRIDO_BG,
   },
-  ios: { supportsTablet: true, bundleIdentifier: "com.virido.app" },
+  ios: {
+    supportsTablet: true,
+    bundleIdentifier: "com.virido.app",
+    infoPlist: {
+      NSLocationWhenInUseUsageDescription: "Virido uses your location to find nearby restaurants.",
+    },
+  },
   android: {
     adaptiveIcon: {
       foregroundImage: "./assets/icon.png",
@@ -40,6 +46,7 @@ export default (): ExpoConfig => ({
     },
     package: "com.virido.app",
     edgeToEdgeEnabled: true,
+    permissions: ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"],
   },
   web: { favicon: "./assets/icon.png", bundler: "metro" },
   experiments: {

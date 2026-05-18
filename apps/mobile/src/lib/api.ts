@@ -112,7 +112,7 @@ function getLoopbackSubstitutionHost(): string | null {
  * Tunnel mode: `hostUri` is often a tunnel hostname, so localhost would never be substituted.
  * Prefer `debuggerHost` (LAN IP) or set EXPO_PUBLIC_API_DEV_HOST / EXPO_PUBLIC_API_BASE_URL.
  */
-function getApiBaseUrl(): string {
+export function getApiBaseUrl(): string {
   const extraUrl = readExtra().apiBaseUrl;
   const configured =
     typeof extraUrl === "string" && extraUrl.length ? extraUrl : "http://localhost:4000";

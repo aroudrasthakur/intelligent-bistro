@@ -1,0 +1,39 @@
+name: Python scripts
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  mobile-scripts:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile/scripts
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: apps/mobile/scripts/pyproject.toml
+
+      - name: Install package (editable) + dev tools
+        run: pip install -e ".[dev]"
+
+      - name: Black (check only)
+        run: black --check mobile_scripts tests strip_outer_white_bg.py
+
+      - name: Ruff
+        run: ruff check mobile_scripts tests strip_outer_white_bg.py
+
+      - name: Tests + coverage (minimum 80%)
+        run: >
+          pytest -v
+          --cov=mobile_scripts
+          --cov-report=term-missing
+          --cov-report=xml
+          --cov-fail-under=80

@@ -129,6 +129,9 @@ async function main() {
     spiceLevel: 0,
     approxPrepMinutes: 20,
     mods: [
+      {
+        name: "Bread",
+        options: [
           { id: "cbb_bread_wheat", name: "Whole Wheat", value: "whole_wheat" },
           { id: "cbb_bread_gf", name: "Gluten-Free Bun", value: "gluten_free", priceDelta: 1 },
         ],

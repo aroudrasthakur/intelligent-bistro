@@ -8,6 +8,7 @@ import SectionHeader from "../src/components/SectionHeader";
 import { useLogout } from "../src/features/auth/useAuth";
 import { useAuthStore } from "../src/features/auth/auth.store";
 import { fetchJson } from "../src/lib/api";
+import { iosRubberBandVerticalScrollProps } from "../src/lib/iosRubberBandScroll";
 
 export default function SettingsScreen() {
   const user = useAuthStore((s) => s.user);
@@ -53,7 +54,11 @@ export default function SettingsScreen() {
   });
 
   return (
-    <ScrollView className="flex-1 px-5 pt-2 pb-10" keyboardShouldPersistTaps="handled">
+    <ScrollView
+      className="flex-1 px-5 pt-2 pb-10"
+      {...iosRubberBandVerticalScrollProps}
+      keyboardShouldPersistTaps="handled"
+    >
       <SectionHeader title="Profile" subtitle="Signed-in guest details." />
 
       <View className="rounded-2xl bg-bistro-card border border-bistro-line p-4 mb-6">
@@ -61,8 +66,8 @@ export default function SettingsScreen() {
           <>
             <Text className="text-bistro-muted text-xs uppercase tracking-wide mb-1">Name</Text>
             <Text className="text-bistro-primary font-semibold text-lg mb-3">{user.name}</Text>
-            <Text className="text-bistro-muted text-xs uppercase tracking-wide mb-1">Email</Text>
-            <Text className="text-bistro-primary mb-3">{user.email}</Text>
+            <Text className="text-bistro-muted text-xs uppercase tracking-wide mb-1">Contact</Text>
+            <Text className="text-bistro-primary mb-3">{user.email ?? user.phone ?? "Provider account"}</Text>
             <Text className="text-bistro-muted text-xs uppercase tracking-wide mb-1">Role</Text>
             <Text className="text-bistro-primary">{user.role}</Text>
           </>

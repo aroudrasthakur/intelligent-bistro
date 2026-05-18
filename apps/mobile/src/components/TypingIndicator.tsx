@@ -10,8 +10,16 @@ function Dot({ delay }: { delay: number }) {
     const loop = Animated.loop(
       Animated.sequence([
         Animated.delay(delay),
-        Animated.timing(opacity, { toValue: 1, duration: 300, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 0.25, duration: 450, useNativeDriver: true }),
+        Animated.timing(opacity, {
+          toValue: 1,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 0.25,
+          duration: 450,
+          useNativeDriver: true,
+        }),
       ]),
     );
     loop.start();

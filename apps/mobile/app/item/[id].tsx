@@ -11,6 +11,7 @@ import SectionHeader from "../../src/components/SectionHeader";
 import { useCartStore } from "../../src/features/cart/cart.store";
 import { useMenu } from "../../src/features/menu/useMenu";
 import { formatPrice } from "../../src/lib/formatPrice";
+import { iosRubberBandVerticalScrollProps } from "../../src/lib/iosRubberBandScroll";
 
 function emptySelection(groups: ModifierGroupDto[]) {
   const next: Record<string, string[]> = {};
@@ -62,7 +63,7 @@ export default function ItemDetailScreen() {
     );
 
   return (
-    <ScrollView className="flex-1 bg-bistro-bg">
+    <ScrollView className="flex-1 bg-bistro-bg" {...iosRubberBandVerticalScrollProps}>
       <View className="h-64 bg-black">
         <ImageWithFallback uri={item.imageUrl} gradient={item.imageGradient} />
       </View>
@@ -82,7 +83,7 @@ export default function ItemDetailScreen() {
           <View className="h-6" />
 
           <PrimaryButton
-            title={`Add · ${formatPrice(unit * qty)}`}
+            title={`Add  ${formatPrice(unit * qty)}`}
             onPress={() => {
               addItem(item, optionSelection, qty);
               router.back();

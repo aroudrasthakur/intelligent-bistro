@@ -54,21 +54,65 @@ model ModifierOption {
 
 model User {
   id                    String         @id @default(cuid())
-  email                 String         @unique
-  passwordHash          String
+  email                 String?        @unique
+  phone                 String?        @unique
+  passwordHash          String?
   name                  String
   role                  String         @default("customer")
   deliveryAddress       String?
   deliveryInstructions  String?
+  emailVerifiedAt       DateTime?
+  phoneVerifiedAt       DateTime?
+  lastLoginAt           DateTime?
   createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  identities            AuthIdentity[]
+  otpChallenges         AuthOtpChallenge[]
   refreshTokens         RefreshToken[]
 }
 
 model RefreshToken {
   id        String   @id @default(cuid())
-  token     String   @unique
+  tokenHash String   @unique
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
+  revokedAt DateTime?
   createdAt DateTime @default(now())
+}
+
+model AuthIdentity {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider       String
+  providerUserId String
+  email          String?
+  phone          String?
+  createdAt      DateTime @default(now())
+  lastUsedAt     DateTime?
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+}
+
+model AuthOtpChallenge {
+  id                String    @id @default(cuid())
+  userId            String?
+  user              User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose           String
+  channel           String
+  destinationHash   String
+  destinationMasked String
+  codeHash          String
+  expiresAt         DateTime
+  consumedAt        DateTime?
+  attemptCount      Int       @default(0)
+  maxAttempts       Int       @default(5)
+  metadata          String?
+  createdAt         DateTime  @default(now())
+
+  @@index([destinationHash, purpose])
+  @@index([expiresAt])
+  @@index([userId])
 }

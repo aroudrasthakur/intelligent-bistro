@@ -1,177 +1,157 @@
 # Virido
 
+Virido is an AI-first food ordering MVP. It uses a SQLite-backed Express API with Prisma, shared Zod types, and an Expo Router mobile client with NativeWind, TanStack Query, and Zustand.
 
-
-Virido is a demo restaurant ordering experience: a SQLite-backed Express API with Prisma, shared Zod types, and an Expo Router mobile client (NativeWind UI, TanStack Query, Zustand cart, animated touches). The Virido assistant answers menu questions, builds the cart, estimates ETAs, and prompts for delivery details — calling the unified `/api/virido/message` pipeline.
-
-
+The current MVP discovers real nearby restaurants through the backend, then uses those restaurants as context for AI recommendations. Menus, carts, checkout, delivery fees, and delivery times are still mocked/demo data.
 
 ## Structure
 
-
-
 | Package | Path | Role |
-
-|--------|------|------|
-
-| `@ib/api` | `apps/api` | Express REST, Prisma, AI parse pipeline (OpenAI JSON + fallback parser) |
-
-| `@ib/mobile` | `apps/mobile` | Expo Router app, NativeWind styling |
-
-| `@virido/shared` | `packages/shared` | Types + Zod schemas shared by API and mobile |
-
-
+| --- | --- | --- |
+| `@ib/api` | `apps/api` | Express REST API, Prisma, auth, restaurant discovery, assistant endpoints |
+| `@ib/mobile` | `apps/mobile` | Expo Router app, location permission flow, restaurant list UI |
+| `@virido/shared` | `packages/shared` | Shared Zod schemas and TypeScript types |
 
 ## Prerequisites
 
-
-
 - Node 20+
+- pnpm 10 (`corepack enable`, or use `corepack pnpm ...`)
 
-- `pnpm` 10 (`corepack enable` or run via `npx pnpm`)
-
-
-
-## First-time setup
-
-
+## First-Time Setup
 
 From the repo root:
 
-
-
 ```bash
-
-npx pnpm install
-
+corepack pnpm install
 ```
 
-
-
-pnpm 10 may block dependency postinstall scripts unless they are allowlisted. This repo sets `pnpm.onlyBuiltDependencies` in the root `package.json` for **Prisma** and **esbuild** so `npx pnpm install` can run `prisma generate`/`prisma`'s engine steps without an interactive `pnpm approve-builds`. If you still see blocked scripts after a pnpm upgrade, run `pnpm approve-builds` once and select the same packages, or extend `onlyBuiltDependencies`.
-
-
-
-### Environment files
-
-
-
-| Goal | Action |
-
-|------|--------|
-
-| API + database + optional OpenAI | Copy `apps/api/.env.example` → `apps/api/.env`, then edit `DATABASE_URL` if needed. |
-
-| Mobile → API URL (physical device / emulator) | Copy `apps/mobile/.env.example` → `apps/mobile/.env` and set `EXPO_PUBLIC_API_BASE_URL` (see below). |
-
-
-
-The repository root `.env.example` is only a pointer; runtime config lives next to each app.
-
-
-
-**`apps/api/.env` (required)**
-
-
-
-- `DATABASE_URL` — SQLite file, e.g. `file:./dev.db` (relative to `apps/api`).
-
-- `PORT` — optional, default `4000`.
-
-- `LISTEN_HOST` — optional, default **`0.0.0.0`** (LAN-visible); use `127.0.0.1` for loopback-only.
-
-- `OPENAI_API_KEY` — optional. If unset or empty, **`/api/ai/parse-order` uses the deterministic fallback parser only** (still fully usable for the demo).
-
-- `OPENAI_MODEL` — optional, default in code uses a small model when the key is present.
-
-
-
-**`apps/mobile/.env` (optional)**
-
-
-
-- `EXPO_PUBLIC_API_BASE_URL` — where the app sends HTTP requests (menu, parse-order, validate, orders).
-
-  - iOS simulator / Android emulator on the same machine as the API: `http://127.0.0.1:4000` or `http://10.0.2.2:4000` for some Android emulator setups.
-
-  - Physical device: use your computer’s **LAN IP** in `EXPO_PUBLIC_API_BASE_URL`. The API listens on **`0.0.0.0`** by default so LAN clients can connect; override with `LISTEN_HOST` if needed.
-
-
-
-`apps/mobile/app.config.ts` reads `EXPO_PUBLIC_API_BASE_URL` into `extra.apiBaseUrl`, which `src/lib/api.ts` uses as the fetch base (with a localhost fallback when unset).
-
-
-
-### Database (API)
-
-
-
-From `apps/api`:
-
-
+If native location support is not linked after install, run:
 
 ```bash
-
-npx pnpm prisma migrate dev
-
-npx pnpm prisma db seed
-
+corepack pnpm --filter @ib/mobile add expo-location
 ```
 
+On Windows, Prisma or Expo installs can fail if dev servers or editor Node processes are holding files open. Stop running dev servers first, then retry the install/generate command.
 
+## Environment
 
-If `@prisma/client` is missing after install, run `npx pnpm prisma generate` from `apps/api`.
-
-
-
-## Scripts
-
-
-
-From root:
-
-
+Copy these files before running locally:
 
 ```bash
-
-npx pnpm dev          # runs API + Expo together
-
-npx pnpm test         # Vitest in @ib/api and @ib/mobile
-
+cp apps/api/.env.example apps/api/.env
+cp apps/mobile/.env.example apps/mobile/.env
 ```
 
+On PowerShell:
 
+```powershell
+Copy-Item apps/api/.env.example apps/api/.env
+Copy-Item apps/mobile/.env.example apps/mobile/.env
+```
 
-Per app:
+### API
 
+Set these in `apps/api/.env`:
 
+- `DATABASE_URL`: SQLite file, for example `file:./dev.db`.
+- `PORT`: optional, defaults to `4000`.
+- `LISTEN_HOST`: optional. Use `0.0.0.0` for physical devices on LAN.
+- `GOOGLE_PLACES_API_KEY`: optional but recommended for live restaurant discovery. Keep this server-side only.
+- `OPENAI_API_KEY`: optional. If unset, AI parsing uses deterministic fallback logic.
+
+When `GOOGLE_PLACES_API_KEY` is missing or Google Places fails, `/api/restaurants/nearby` returns curated mock restaurants so the app remains usable.
+
+### Mobile
+
+Set this in `apps/mobile/.env`:
+
+- `EXPO_PUBLIC_API_BASE_URL`: Express API origin, usually `http://127.0.0.1:4000` for simulator or `http://YOUR_LAN_IP:4000` for a physical device.
+
+Do not put `GOOGLE_PLACES_API_KEY` in any mobile `.env` file.
+
+## Database
+
+From the repo root:
 
 ```bash
-
-npx pnpm --filter @ib/api dev
-
-npx pnpm --filter @ib/mobile dev
-
+corepack pnpm --filter @ib/api prisma:migrate
+corepack pnpm --filter @ib/api db:seed
 ```
 
+If Prisma Client generation is needed:
 
+```bash
+corepack pnpm --filter @ib/api prisma:generate
+```
 
-## Highlights
+## Run
 
+Run both apps:
 
+```bash
+corepack pnpm dev
+```
 
-- **Menu & cart REST**: `/api/menu`, `/api/cart/validate`, `/api/orders` (demo acknowledgment response).
+Run separately:
 
-- **AI parse**: `POST /api/ai/parse-order` accepts `{ message, cart }`; returns prose + validated `AiCartAction[]`; mobile merges into Zustand.
+```bash
+corepack pnpm --filter @ib/api dev
+corepack pnpm --filter @ib/mobile dev
+```
 
-- **Mobile flow**: Browse menu → item detail modifiers → sticky cart bar → cart checkout (validate → place order → success).
+## Restaurant Discovery
 
+`GET /api/restaurants/nearby?lat=<number>&lng=<number>&radius=<meters>&query=<optional>`
 
+The backend validates coordinates, calls Google Places Nearby Search or Text Search server-side, normalizes provider data into the shared `Restaurant` shape, caches repeated rounded-location requests briefly, and falls back to mock data when needed.
 
-## Notes
+Returned restaurants include fields such as name, categories, rating, review count, address, distance, open state, price level, location, and a proxied photo URL.
 
+## AI Recommendation Endpoint
 
+`POST /api/assistant/recommend`
 
-This project is intentionally demo-safe: orders are synthesized in `fakerOrder`; always review security and persistence before shipping to production.
+Input:
 
+```json
+{
+  "message": "healthy and nearby",
+  "location": { "lat": 41.88, "lng": -87.63 },
+  "restaurants": [],
+  "preferences": {}
+}
+```
 
+The recommendation endpoint ranks only the restaurants supplied in the request. It does not invent restaurants. It makes best-effort recommendations from available metadata for healthy, spicy, cheap, fast, or nearby requests.
+
+## What Is Real vs Mocked
+
+Real in this MVP:
+
+- Auth/session flow
+- Device location permission and coordinates
+- Nearby restaurant discovery through Google Places when configured
+- Server-side provider key handling and photo proxy
+- AI recommendation endpoint constrained to provided restaurants
+
+Mocked/demo in this MVP:
+
+- Restaurant menus
+- Cart persistence beyond local demo state
+- Checkout and payment
+- Delivery fees and delivery ETAs
+- Real order placement
+
+## Tests
+
+Run all tests:
+
+```bash
+corepack pnpm test
+```
+
+Run API tests only:
+
+```bash
+corepack pnpm --filter @ib/api test
+```

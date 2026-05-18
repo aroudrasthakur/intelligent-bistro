@@ -1,52 +1,30 @@
-import Svg, {
-  Circle,
-  Line,
-  Path,
-  Rect,
-} from "react-native-svg";
+import { Image } from "expo-image";
+import { Platform } from "react-native";
+import Svg, { Circle, Path } from "react-native-svg";
 
 import { ViridoTheme } from "../../constants/theme";
 
-const { green, cream, ink, orange, yellow } = ViridoTheme;
+const nativeLogoInvertProp =
+  Platform.OS === "web"
+    ? {}
+    : ({ accessibilityIgnoresInvertColors: true } as const);
+
+const { green, ink } = ViridoTheme;
 
 /**
- * Brand mascot — a friendly green robot head with cream face screen,
- * antenna, side accent blocks, and yellow sparkle stars. Vector port of the
- * design-handoff `ViridoLogo` (see `landing.jsx`).
+ * Brand mascot — raster logo (`assets/landing/virido-robot-logo.png`).
+ * Outer canvas white removed via edge flood-fill (see `scripts/strip_outer_white_bg.py`).
  */
-export function ViridoLogoMark({ size = 38 }: { size?: number }) {
+export function ViridoLogoMark({ size = 48 }: { size?: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 64 64" fill="none">
-      <Line x1="32" y1="3" x2="32" y2="11" stroke={ink} strokeWidth={3} strokeLinecap="round" />
-      <Circle cx={32} cy={3.5} r={2.6} fill={ink} />
-
-      <Rect x={4} y={32} width={9} height={14} rx={2.5} fill={cream} stroke={ink} strokeWidth={2.2} />
-      <Rect x={4} y={40} width={9} height={6} rx={2} fill={orange} stroke={ink} strokeWidth={2.2} />
-      <Rect x={51} y={32} width={9} height={14} rx={2.5} fill={cream} stroke={ink} strokeWidth={2.2} />
-
-      <Rect x={12} y={13} width={40} height={38} rx={11} fill={green} stroke={ink} strokeWidth={2.6} />
-      <Rect x={17} y={20} width={30} height={22} rx={7} fill={cream} stroke={ink} strokeWidth={2.4} />
-
-      <Circle cx={26} cy={30} r={2.6} fill={ink} />
-      <Circle cx={38} cy={30} r={2.6} fill={ink} />
-
-      <Path d="M26 35 Q32 38 38 35" stroke={ink} strokeWidth={2.2} strokeLinecap="round" fill="none" />
-
-      <Path
-        d="M8 16 l1.4 3 3 1.4 -3 1.4 -1.4 3 -1.4 -3 -3 -1.4 3 -1.4z"
-        fill={yellow}
-        stroke={ink}
-        strokeWidth={1.2}
-        strokeLinejoin="round"
-      />
-      <Path
-        d="M56 8 l1 2.2 2.2 1 -2.2 1 -1 2.2 -1 -2.2 -2.2 -1 2.2 -1z"
-        fill={yellow}
-        stroke={ink}
-        strokeWidth={1}
-        strokeLinejoin="round"
-      />
-    </Svg>
+    <Image
+      source={require("../../../assets/landing/virido-robot-logo.png")}
+      style={{ width: size, height: size }}
+      contentFit="contain"
+      accessibilityRole="image"
+      accessibilityLabel="Virido"
+      {...nativeLogoInvertProp}
+    />
   );
 }
 

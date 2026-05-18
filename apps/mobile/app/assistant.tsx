@@ -17,6 +17,7 @@ import MessageList from "../src/components/MessageList";
 import { BistroTheme } from "../src/constants/theme";
 import { useAssistant } from "../src/features/assistant/useAssistant";
 import { useCartStore } from "../src/features/cart/cart.store";
+import { iosRubberBandVerticalScrollProps } from "../src/lib/iosRubberBandScroll";
 
 export default function AssistantScreen() {
   const {
@@ -226,6 +227,7 @@ export default function AssistantScreen() {
             <FlatList
               data={sortedSessions}
               keyExtractor={(item) => item.id}
+              {...iosRubberBandVerticalScrollProps}
               keyboardShouldPersistTaps="handled"
               renderItem={({ item }) => (
                 <Pressable

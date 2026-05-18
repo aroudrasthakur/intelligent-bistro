@@ -1,0 +1,47 @@
+[build-system]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mobile-scripts"
+version = "0.1.0"
+description = "Utility scripts for the mobile app (asset tooling)"
+requires-python = ">=3.11"
+dependencies = ["pillow>=10"]
+
+[project.optional-dependencies]
+dev = [
+  "black>=24.10",
+  "ruff>=0.8",
+  "pytest>=8.3",
+  "pytest-cov>=6.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["mobile_scripts"]
+
+[tool.black]
+line-length = 88
+target-version = ["py311"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+src = ["mobile_scripts", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"strip_outer_white_bg.py" = ["E402"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["mobile_scripts"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true

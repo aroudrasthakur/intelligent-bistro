@@ -1,5 +1,6 @@
 node_modules
 **/node_modules
+.pnpm-store
 
 # Env & local data
 .env
@@ -8,12 +9,22 @@ node_modules
 **/prisma/*.db
 **/prisma/*.db-journal
 venv
+.venv
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+*.egg-info/
 
 # Builds & caches
 dist
 .next
 coverage
 *.tsbuildinfo
+.turbo
+.cache
 
 # Expo / RN
 .expo
@@ -22,7 +33,17 @@ coverage
 *.p12
 *.key
 *.mobileprovision
+android/
+ios/
+*.orig.*
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 
 # OS / tooling
 .DS_Store
 Thumbs.db
+desktop.ini

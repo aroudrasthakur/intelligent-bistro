@@ -13,6 +13,7 @@ import { BistroTheme } from "../constants/theme";
 import { useLogout } from "../features/auth/useAuth";
 import { useAuthStore } from "../features/auth/auth.store";
 import { useCartStore } from "../features/cart/cart.store";
+import { shadowMenuPanel } from "../lib/crossPlatformShadow";
 import { hapticTap } from "../lib/haptics";
 
 export default function AppHeaderRight() {
@@ -100,12 +101,15 @@ export default function AppHeaderRight() {
             accessibilityLabel="Close menu"
           />
           <View
-            className="absolute right-4 bg-bistro-card rounded-2xl border border-bistro-line overflow-hidden shadow-lg shadow-black/15"
-            style={{
-              top: dropdownTop,
-              minWidth: 220,
-              maxWidth: 280,
-            }}
+            className="absolute right-4 bg-bistro-card rounded-2xl border border-bistro-line overflow-hidden"
+            style={[
+              shadowMenuPanel,
+              {
+                top: dropdownTop,
+                minWidth: 220,
+                maxWidth: 280,
+              },
+            ]}
           >
             {user ? (
               <View className="px-4 pt-3 pb-2 border-b border-bistro-line">
@@ -113,7 +117,7 @@ export default function AppHeaderRight() {
                   {user.name}
                 </Text>
                 <Text className="text-bistro-muted text-xs mt-0.5" numberOfLines={1}>
-                  {user.email}
+                  {user.email ?? user.phone ?? "Provider account"}
                 </Text>
               </View>
             ) : null}

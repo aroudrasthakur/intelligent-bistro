@@ -1,6 +1,8 @@
 import { useMutation } from "@tanstack/react-query";
 import type {
   AiCartAction,
+  AssistantRecommendBody,
+  AssistantRecommendResponse,
   ViridoConversationTurn,
   ViridoRequest,
   ViridoResponse,
@@ -14,6 +16,7 @@ import { randomId } from "../../lib/randomId";
 import { useAuthStore } from "../auth/auth.store";
 import { useCartStore } from "../cart/cart.store";
 import { useMenu } from "../menu/useMenu";
+import { useNearbyRestaurants } from "../restaurants/useNearbyRestaurants";
 import {
   useAssistantSessionsStore,
   type AssistantChatTurn,
@@ -34,6 +37,16 @@ export function useViridoMessage() {
   return useMutation({
     mutationFn: async (payload: ViridoRequest) =>
       fetchJson<ViridoResponse>("/api/virido/message", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+  });
+}
+
+export function useRestaurantRecommendationMessage() {
+  return useMutation({
+    mutationFn: async (payload: AssistantRecommendBody) =>
+      fetchJson<AssistantRecommendResponse>("/api/assistant/recommend", {
         method: "POST",
         body: JSON.stringify(payload),
       }),
@@ -70,6 +83,28 @@ function friendlyError(err: unknown): string {
   return msg.slice(0, 240);
 }
 
+function wantsRestaurantRecommendation(message: string): boolean {
+  const m = message.toLowerCase();
+  if (/\b(add|remove|cart|checkout|order|buy|place|customize|modifier|quantity)\b/.test(m)) return false;
+  return /\b(recommend|suggest|where should|restaurant|nearby|healthy|spicy|cheap|budget|fast|quick)\b/.test(m);
+}
+
+function formatRecommendationText(
+  response: AssistantRecommendResponse,
+  restaurants: AssistantRecommendBody["restaurants"],
+): string {
+  const byId = new Map(restaurants.map((restaurant) => [restaurant.id, restaurant]));
+  const lines = response.recommendations
+    .map((rec, index) => {
+      const restaurant = byId.get(rec.restaurantId);
+      if (!restaurant) return null;
+      return `${index + 1}. ${restaurant.name} - ${rec.reason} (${Math.round(rec.confidence * 100)}% confidence)`;
+    })
+    .filter((line): line is string => Boolean(line));
+
+  return lines.length ? `${response.reply}\n\n${lines.join("\n")}` : response.reply;
+}
+
 /**
  * High-level chat orchestrator. Owns send/retry/regenerate/clear and applies
  * Virido response side effects (cart actions, profile snapshot, ETA, checkout nav).
@@ -77,6 +112,12 @@ function friendlyError(err: unknown): string {
 export function useAssistant() {
   const menuQuery = useMenu();
   const items = menuQuery.data?.items ?? [];
+  const nearbyDiscovery = useNearbyRestaurants("");
+  const recommendationLocation = nearbyDiscovery.location.data;
+  const recommendationRestaurants = useMemo(
+    () => nearbyDiscovery.nearby.data?.restaurants ?? [],
+    [nearbyDiscovery.nearby.data?.restaurants],
+  );
 
   const cart = useCartStore((s) => s.items);
   const selectedCartItemId = useCartStore((s) => s.selectedCartItemId);
@@ -99,6 +140,8 @@ export function useAssistant() {
   const activeTitle = activeChatId ? chats[activeChatId]?.title ?? "Chat" : "Chat";
 
   const viridoMutation = useViridoMessage();
+  const recommendationMutation = useRestaurantRecommendationMessage();
+  const isPending = viridoMutation.isPending || recommendationMutation.isPending;
 
   const [lastEta, setLastEta] = useState<EtaSummary | null>(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
@@ -220,7 +263,7 @@ export function useAssistant() {
     async (rawMessage: string) => {
       const message = rawMessage.trim().slice(0, MAX_USER_INPUT);
       if (!message) return;
-      if (viridoMutation.isPending) return;
+      if (isPending) return;
 
       useAssistantSessionsStore.getState().ensureReady();
       const chatId = useAssistantSessionsStore.getState().activeChatId;
@@ -248,10 +291,49 @@ export function useAssistant() {
         pending: true,
       });
 
-      const draftWire = useCartStore.getState().getDraftWireForVirido();
-      const payload = buildRequest(chatId, message);
+      if (wantsRestaurantRecommendation(message)) {
+        if (recommendationLocation?.status !== "granted" || recommendationRestaurants.length === 0) {
+          const text =
+            recommendationLocation?.status === "denied"
+              ? "Enable location to find restaurants near you, then I can recommend from the live nearby list."
+              : recommendationLocation?.status === "error"
+                ? recommendationLocation.message
+                : "I am still loading nearby restaurants. Try again after the list finishes refreshing.";
+          store.patchTurn(chatId, placeholderId, {
+            status: "sent",
+            pending: false,
+            text,
+          });
+          return;
+        }
+
+        try {
+          const res = await recommendationMutation.mutateAsync({
+            message,
+            location: {
+              lat: recommendationLocation.lat,
+              lng: recommendationLocation.lng,
+            },
+            restaurants: recommendationRestaurants,
+          });
+          store.patchTurn(chatId, placeholderId, {
+            status: "sent",
+            pending: false,
+            text: formatRecommendationText(res, recommendationRestaurants),
+          });
+          setLastEta(null);
+          return;
+        } catch (e) {
+          const msg = friendlyError(e);
+          useAssistantSessionsStore.getState().markTurnError(chatId, placeholderId, msg);
+          setBannerError(msg);
+          return;
+        }
+      }
 
       try {
+        const draftWire = useCartStore.getState().getDraftWireForVirido();
+        const payload = buildRequest(chatId, message);
         const res = await viridoMutation.mutateAsync(payload);
         handleAssistant(
           res,
@@ -265,7 +347,15 @@ export function useAssistant() {
         setBannerError(msg);
       }
     },
-    [buildRequest, handleAssistant, viridoMutation],
+    [
+      buildRequest,
+      handleAssistant,
+      isPending,
+      recommendationLocation,
+      recommendationMutation,
+      recommendationRestaurants,
+      viridoMutation,
+    ],
   );
 
   /**
@@ -274,7 +364,7 @@ export function useAssistant() {
    */
   const retry = useCallback(
     async (assistantTurnId: string) => {
-      if (viridoMutation.isPending) return;
+      if (isPending) return;
       const chatId = useAssistantSessionsStore.getState().activeChatId;
       if (!chatId) return;
 
@@ -312,19 +402,19 @@ export function useAssistant() {
         setBannerError(msg);
       }
     },
-    [buildRequest, handleAssistant, viridoMutation],
+    [buildRequest, handleAssistant, isPending, viridoMutation],
   );
 
   /** Re-run the most recent user message (regenerate the latest assistant reply). */
   const regenerateLast = useCallback(async () => {
-    if (viridoMutation.isPending) return;
+    if (isPending) return;
     const chatId = useAssistantSessionsStore.getState().activeChatId;
     if (!chatId) return;
     const list = useAssistantSessionsStore.getState().chats[chatId]?.turns ?? [];
     const lastUser = [...list].reverse().find((t) => t.role === "user");
     if (!lastUser) return;
     await send(lastUser.text);
-  }, [send, viridoMutation.isPending]);
+  }, [isPending, send]);
 
   const dismissBanner = useCallback(() => setBannerError(null), []);
 
@@ -333,7 +423,7 @@ export function useAssistant() {
     activeTitle,
     chats,
     turns,
-    isPending: viridoMutation.isPending,
+    isPending,
     lastEta,
     bannerError,
     viewer,
